@@ -1,0 +1,18 @@
+{
+  "name": "gitpeek",
+  "displayName": "gitpeek",
+  "publisher": "local",
+  "version": "0.0.1",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./src/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "enabledApiProposals": ["contribSourceControlHistoryItemMenu"],
+  "contributes": {
+    "commands": [{ "command": "gitpeek.showInGraph", "title": "gitpeek: Show changes of this commit" }],
+    "menus": {
+      "scm/historyItem/context": [
+        { "command": "gitpeek.showInGraph", "when": "scmProvider == git", "group": "0_gitpeek@1" }
+      ]
+    }
+  }
+}
