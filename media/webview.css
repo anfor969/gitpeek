@@ -84,3 +84,10 @@ body {
 .slot { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; }
 .meta { display: inline-flex; align-items: center; gap: 6px; }
 .tip { position: fixed; z-index: 100; display: none; pointer-events: none; max-width: min(360px, calc(100vw - 8px)); padding: 4px 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.4; color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)); background: var(--vscode-editorHoverWidget-background); border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0,0,0,.36)); user-select: none; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background); }
+::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground); }
+::-webkit-scrollbar-thumb:active { background: var(--vscode-scrollbarSlider-activeBackground); }

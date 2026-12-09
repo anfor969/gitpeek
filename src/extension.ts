@@ -11,6 +11,7 @@ const SOURCE_KEY = 'gitpeek.source';
 /** Argument shape passed by the webview context menu / our own webview messages. */
 interface PathsArg {
   paths?: string[];
+  pin?: boolean;
 }
 
 export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
@@ -30,7 +31,56 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
 
   const pathsOf = (arg?: PathsArg): string[] => arg?.paths ?? [];
 
-  async function openDiff(p: string, markViewed = true): Promise<void> {
+  /**
+   * Reload the active source. If a shown commit was rewritten (rebase / amend / force push),
+   * the old hash still exists locally, so a plain reload would show stale files: follow it
+   * to its replacement instead.
+   */
+  async function refresh(silent = false): Promise<void> {
+    const s = model.source;
+    if (s?.kind === 'commit' && !(await g.isReachable(s.repo, s.id))) {
+      const next = await g.findRewritten(s.repo, s.id);
+      if (next && next.id !== s.id) {
+        await activateSource(commitSource(s.repo, next));
+        vscode.window.setStatusBarMessage(`gitpeek: commit was rewritten, now showing ${next.shortId}`, 5000);
+        return;
+      }
+    }
+    if (!silent || s) {
+      await model.load();
+    }
+  }
+
+  // Auto-refresh when HEAD moves (commit, amend, rebase, checkout, pull).
+  const lastHead = new Map<string, string | undefined>();
+  let refreshTimer: NodeJS.Timeout | undefined;
+  const watchRepo = (repo: any) => {
+    const root: string = repo.rootUri.fsPath;
+    lastHead.set(root, repo.state.HEAD?.commit);
+    ctx.subscriptions.push(
+      repo.state.onDidChange(() => {
+        const head = repo.state.HEAD?.commit;
+        if (head === lastHead.get(root) || model.source?.repo !== root) {
+          lastHead.set(root, head);
+          return;
+        }
+        lastHead.set(root, head);
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => void refresh(true), 400);
+      }),
+    );
+  };
+  const gitExt = vscode.extensions.getExtension('vscode.git');
+  void (async () => {
+    const exports = gitExt && (gitExt.isActive ? gitExt.exports : await gitExt.activate());
+    const api = exports?.getAPI?.(1);
+    if (api) {
+      api.repositories.forEach(watchRepo);
+      ctx.subscriptions.push(api.onDidOpenRepository(watchRepo));
+    }
+  })();
+
+  async function openDiff(p: string, markViewed = true, pin = false): Promise<void> {
     const r = model.resolved;
     const s = model.source;
     const c = model.byPath(p);
@@ -44,7 +94,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     const cfg = vscode.workspace.getConfiguration('gitpeek');
     const title = `${c.path.split('/').pop()} (${r.from.slice(0, 7)} \u2194 ${r.shortTo})`;
     await vscode.commands.executeCommand('vscode.diff', left, right, title, {
-      preview: !cfg.get<boolean>('openInNewTab', false),
+      preview: !pin && !cfg.get<boolean>('openInNewTab', false),
       preserveFocus: true,
     });
     if (markViewed && model.viewedEnabled && cfg.get<boolean>('viewed.markOnOpen', false) && !model.isViewed(c)) {
@@ -79,7 +129,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     }),
     vscode.commands.registerCommand('gitpeek.openFile', (arg?: PathsArg) => {
       const p = pathsOf(arg)[0];
-      return p ? openDiff(p) : undefined;
+      return p ? openDiff(p, true, arg?.pin) : undefined;
     }),
     vscode.commands.registerCommand('gitpeek.openWorkingFile', async (arg?: PathsArg) => {
       const repo = model.source?.repo;
@@ -132,7 +182,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     }),
     vscode.commands.registerCommand('gitpeek.nextFile', () => step(1)),
     vscode.commands.registerCommand('gitpeek.prevFile', () => step(-1)),
-    vscode.commands.registerCommand('gitpeek.refresh', () => model.load()),
+    vscode.commands.registerCommand('gitpeek.refresh', () => refresh()),
     vscode.commands.registerCommand('gitpeek.viewAsList', () =>
       vscode.workspace.getConfiguration('gitpeek').update('view.mode', 'list', vscode.ConfigurationTarget.Global),
     ),

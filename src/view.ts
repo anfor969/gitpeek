@@ -3,7 +3,7 @@ import { Model } from './model';
 
 type FromWeb =
   | { type: 'ready' }
-  | { type: 'open'; path: string }
+  | { type: 'open'; path: string; pin?: boolean }
   | { type: 'openFile'; path: string }
   | { type: 'viewed'; paths: string[]; value: boolean }
   | { type: 'pick' }
@@ -52,7 +52,7 @@ export class FilesView implements vscode.WebviewViewProvider {
         this.push();
         break;
       case 'open':
-        run('gitpeek.openFile', { paths: [m.path] });
+        run('gitpeek.openFile', { paths: [m.path], pin: m.pin });
         break;
       case 'openFile':
         run('gitpeek.openWorkingFile', { paths: [m.path] });

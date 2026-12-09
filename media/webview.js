@@ -55,13 +55,17 @@
     const r = t.getBoundingClientRect();
     const w = tipEl.offsetWidth;
     const h = tipEl.offsetHeight;
-    const x = Math.max(4, Math.min(r.left, window.innerWidth - w - 4));
+    // Horizontally follow the cursor (clamped to the panel), vertically sit below/above the element.
+    const x = Math.max(4, Math.min(mouseX - 12, window.innerWidth - w - 4));
     let y = r.bottom + 4;
     if (y + h > window.innerHeight - 4) y = Math.max(4, r.top - h - 4);
     tipEl.style.left = x + 'px';
     tipEl.style.top = y + 'px';
   }
+  let mouseX = 0;
+  document.addEventListener('mousemove', (e) => { mouseX = e.clientX; });
   document.addEventListener('mouseover', (e) => {
+    mouseX = e.clientX;
     const t = e.target.closest ? e.target.closest('[data-tip]') : null;
     if (t === tipTarget) return;
     hideTip();
@@ -350,6 +354,14 @@
       else { post({ type: 'open', path: r.path }); updateClasses(); }
     }
     listEl.focus();
+  });
+
+  // Double click pins the diff (single click opens it in the replaceable preview tab).
+  listEl.addEventListener('dblclick', (e) => {
+    const rowNode = e.target.closest('.row');
+    if (!rowNode || e.target.closest('[data-act]')) return;
+    const r = byId(rowNode.dataset.id);
+    if (r && r.type === 'file') post({ type: 'open', path: r.path, pin: true });
   });
 
   listEl.addEventListener('keydown', (e) => {

@@ -176,3 +176,31 @@ export async function countCommits(repo: string, range: string): Promise<number>
 export async function commitMessage(repo: string, rev: string): Promise<string> {
   return (await tryGit(repo, ['log', '-n', '1', '--format=%B', rev, '--'])) ?? '';
 }
+
+/** True if some ref (branch, remote branch, tag) still contains this commit. */
+export async function isReachable(repo: string, id: string): Promise<boolean> {
+  const out = await tryGit(repo, ['for-each-ref', '--count=1', '--contains', id, '--format=%(refname)']);
+  return !!out;
+}
+
+/**
+ * After a history rewrite (rebase, amend, force push) try to find the replacement of a commit:
+ * same author date and e-mail within the recent history of HEAD.
+ */
+export async function findRewritten(repo: string, id: string): Promise<CommitInfo | undefined> {
+  const meta = await tryGit(repo, ['log', '-n', '1', '--format=%at%x1f%ae%x1f%s', id, '--']);
+  if (!meta) {
+    return undefined;
+  }
+  const [at, email, subject] = meta.split('\x1f');
+  const out = await tryGit(repo, ['log', 'HEAD', '-n', '2000', '--format=%H%x1f%at%x1f%ae%x1f%s']);
+  if (!out) {
+    return undefined;
+  }
+  const hits = out
+    .split('\n')
+    .map((l) => l.split('\x1f'))
+    .filter((p) => p[1] === at && p[2] === email);
+  const best = hits.find((p) => p[3] === subject) ?? (hits.length === 1 ? hits[0] : undefined);
+  return best ? commitInfo(repo, best[0]) : undefined;
+}
