@@ -43,20 +43,29 @@
     sbTimer = setTimeout(() => sb.classList.remove('active'), 900);
   });
   new ResizeObserver(updateSb).observe(listEl);
-  thumb.addEventListener('mousedown', (e) => {
+  // Pointer capture keeps delivering move/up events while the cursor is outside the panel.
+  thumb.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    thumb.setPointerCapture(e.pointerId);
     const startY = e.clientY;
     const startScroll = listEl.scrollTop;
     const ratio = (listEl.scrollHeight - listEl.clientHeight) / (sbMax || 1);
     sb.classList.add('dragging');
-    const move = (ev) => { listEl.scrollTop = startScroll + (ev.clientY - startY) * ratio; };
-    const up = () => {
-      sb.classList.remove('dragging');
-      document.removeEventListener('mousemove', move);
-      document.removeEventListener('mouseup', up);
+    const move = (ev) => {
+      if (ev.buttons === 0) { end(); return; } // button released somewhere we did not see
+      listEl.scrollTop = startScroll + (ev.clientY - startY) * ratio;
     };
-    document.addEventListener('mousemove', move);
-    document.addEventListener('mouseup', up);
+    const end = () => {
+      sb.classList.remove('dragging');
+      thumb.removeEventListener('pointermove', move);
+      thumb.removeEventListener('pointerup', end);
+      thumb.removeEventListener('pointercancel', end);
+      thumb.removeEventListener('lostpointercapture', end);
+    };
+    thumb.addEventListener('pointermove', move);
+    thumb.addEventListener('pointerup', end);
+    thumb.addEventListener('pointercancel', end);
+    thumb.addEventListener('lostpointercapture', end);
   });
   sb.addEventListener('mousedown', (e) => {
     if (e.target !== sb) return;
@@ -431,8 +440,8 @@
     const move = (ni) => {
       ni = Math.max(0, Math.min(vis.length - 1, ni));
       focusId = vis[ni].id;
+      // Like native lists: arrows move only the focus; Shift extends the selection.
       if (e.shiftKey) selectRange(focusId);
-      else { selected = new Set([focusId]); anchorId = focusId; }
       updateClasses();
       scrollToFocus();
     };
@@ -444,11 +453,14 @@
       case 'PageDown': move(i + 10); break;
       case 'PageUp': move(i - 10); break;
       case 'Enter':
+        selected = new Set([cur.id]);
+        anchorId = cur.id;
         if (cur.type === 'folder') toggleFolder(cur);
-        else post({ type: 'open', path: cur.path });
+        else { post({ type: 'open', path: cur.path }); updateClasses(); }
         break;
       case ' ': {
-        const rows = selected.size ? [...selected].map(byId).filter(Boolean) : [cur];
+        // Acts on the selection if the focused row belongs to it, otherwise on the focused row.
+        const rows = selected.has(cur.id) ? [...selected].map(byId).filter(Boolean) : [cur];
         toggleViewed(rows);
         break;
       }
