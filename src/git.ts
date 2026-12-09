@@ -172,3 +172,7 @@ export async function countCommits(repo: string, range: string): Promise<number>
   const out = await tryGit(repo, ['rev-list', '--count', range]);
   return Number(out ?? 0) || 0;
 }
+
+export async function commitMessage(repo: string, rev: string): Promise<string> {
+  return (await tryGit(repo, ['log', '-n', '1', '--format=%B', rev, '--'])) ?? '';
+}

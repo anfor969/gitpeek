@@ -45,7 +45,7 @@
       {
         "command": "gitpeek.pickSource",
         "title": "gitpeek: Pick source",
-        "icon": "$(history)"
+        "icon": "$(arrow-swap)"
       },
       {
         "command": "gitpeek.refresh",
@@ -89,7 +89,8 @@
       },
       {
         "command": "gitpeek.markAllViewed",
-        "title": "gitpeek: Mark all as viewed"
+        "title": "gitpeek: Mark all as viewed",
+        "icon": "$(check-all)"
       },
       {
         "command": "gitpeek.unmarkAllViewed",
@@ -110,6 +111,11 @@
       {
         "command": "gitpeek.openFile",
         "title": "Open Diff"
+      },
+      {
+        "command": "gitpeek.toggleFolders",
+        "title": "gitpeek: Collapse / expand all folders",
+        "icon": "$(collapse-all)"
       }
     ],
     "menus": {
@@ -138,12 +144,12 @@
         },
         {
           "command": "gitpeek.markViewed",
-          "when": "config.gitpeek.viewed.enabled && !gpAllViewed",
+          "when": "webviewSection =~ /^gitpeek-/ && config.gitpeek.viewed.enabled && !gpAllViewed",
           "group": "2_viewed@1"
         },
         {
           "command": "gitpeek.unmarkViewed",
-          "when": "config.gitpeek.viewed.enabled && !gpNoneViewed",
+          "when": "webviewSection =~ /^gitpeek-/ && config.gitpeek.viewed.enabled && !gpNoneViewed",
           "group": "2_viewed@2"
         },
         {
@@ -206,6 +212,43 @@
         {
           "command": "gitpeek.viewAsTree",
           "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "when": "view == gitpeek.files",
+          "command": "gitpeek.pickSource",
+          "group": "navigation@1"
+        },
+        {
+          "when": "view == gitpeek.files && config.gitpeek.view.mode == tree",
+          "command": "gitpeek.toggleFolders",
+          "group": "navigation@2"
+        },
+        {
+          "when": "view == gitpeek.files && config.gitpeek.view.mode == tree",
+          "command": "gitpeek.viewAsList",
+          "group": "navigation@3"
+        },
+        {
+          "when": "view == gitpeek.files && config.gitpeek.view.mode == list",
+          "command": "gitpeek.viewAsTree",
+          "group": "navigation@3"
+        },
+        {
+          "when": "view == gitpeek.files && config.gitpeek.viewed.enabled",
+          "command": "gitpeek.markAllViewed",
+          "group": "navigation@4"
+        },
+        {
+          "when": "view == gitpeek.files",
+          "command": "gitpeek.refresh",
+          "group": "navigation@5"
+        },
+        {
+          "when": "view == gitpeek.files && config.gitpeek.viewed.enabled",
+          "command": "gitpeek.unmarkAllViewed",
+          "group": "1_viewed@1"
         }
       ]
     },

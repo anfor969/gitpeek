@@ -20,9 +20,13 @@ export class FilesView implements vscode.WebviewViewProvider {
   }
 
   private push(): void {
-    if (this.view?.visible) {
+    if (this.view) {
       void this.view.webview.postMessage({ type: 'state', state: this.model.state() });
     }
+  }
+
+  toggleFolders(): void {
+    void this.view?.webview.postMessage({ type: 'toggleFolders' });
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -31,7 +35,11 @@ export class FilesView implements vscode.WebviewViewProvider {
     view.webview.options = { enableScripts: true, localResourceRoots: [media] };
     view.webview.html = this.html(view.webview, media);
     view.webview.onDidReceiveMessage((m: FromWeb) => this.onMessage(m));
-    view.onDidChangeVisibility(() => this.push());
+    view.onDidChangeVisibility(() => {
+      if (view.visible) {
+        this.push();
+      }
+    });
     view.onDidDispose(() => {
       this.view = undefined;
     });
@@ -78,6 +86,8 @@ export class FilesView implements vscode.WebviewViewProvider {
       `font-src ${webview.cspSource}`,
       `script-src 'nonce-${nonce}'`,
     ].join('; ');
+    // Embed the current state so the first paint needs no round trip.
+    const init = JSON.stringify(this.model.state()).replace(/</g, '\\u003c');
     return `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="UTF-8">
@@ -87,6 +97,7 @@ export class FilesView implements vscode.WebviewViewProvider {
 <link rel="stylesheet" href="${uri('webview.css')}">
 </head><body>
 <div id="app"></div>
+<script nonce="${nonce}" type="application/json" id="init">${init}</script>
 <script nonce="${nonce}" src="${uri('webview.js')}"></script>
 </body></html>`;
   }

@@ -66,7 +66,11 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   }
 
   ctx.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(FilesView.viewType, view),
+    // Keep the (lightweight) page alive while hidden: switching sidebars is then instant.
+    vscode.window.registerWebviewViewProvider(FilesView.viewType, view, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+    vscode.commands.registerCommand('gitpeek.toggleFolders', () => view.toggleFolders()),
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new ContentProvider()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('gitpeek')) {

@@ -21,7 +21,7 @@ export interface Row {
 
 export interface ViewState {
   hasSource: boolean;
-  header: { kind: 'branch' | 'commit' | 'none'; title: string; sub: string; error?: string };
+  header: { kind: 'branch' | 'commit' | 'none'; title: string; sub: string; tooltip?: string; error?: string };
   totals: { files: number; added: number; deleted: number; viewed: number };
   viewedEnabled: boolean;
   mode: 'tree' | 'list';
@@ -101,6 +101,7 @@ export class Model {
         kind: 'commit',
         title: info.subject,
         sub: [info.shortId, info.author, info.date].join(' \u00b7 '),
+        tooltip: await g.commitMessage(s.repo, s.id),
       };
     }
     const branch = await g.currentBranch(s.repo);

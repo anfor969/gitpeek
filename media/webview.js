@@ -38,6 +38,35 @@
   const post = (m) => vscode.postMessage(m);
   const persist = () => vscode.setState({ collapsed: [...collapsed] });
 
+  // ---------- file icons (codicon + color per file kind) ----------
+  const CODE = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'java', 'kt', 'cs', 'go', 'rs', 'c', 'cc', 'cpp', 'h', 'hpp', 'rb', 'php', 'swift', 'vue', 'svelte', 'dart', 'lua', 'scala'];
+  const BY_EXT = {
+    json: ['json', 'yellow'], jsonc: ['json', 'yellow'],
+    md: ['markdown', 'blue'], mdx: ['markdown', 'blue'], txt: ['file-text', 'gray'], log: ['file-text', 'gray'],
+    css: ['symbol-color', 'purple'], scss: ['symbol-color', 'purple'], less: ['symbol-color', 'purple'],
+    html: ['file-code', 'orange'], htm: ['file-code', 'orange'], xml: ['file-code', 'orange'],
+    yml: ['gear', 'gray'], yaml: ['gear', 'gray'], toml: ['gear', 'gray'], ini: ['gear', 'gray'], env: ['gear', 'gray'],
+    sql: ['database', 'orange'],
+    sh: ['terminal', 'green'], bash: ['terminal', 'green'], ps1: ['terminal', 'green'], bat: ['terminal', 'green'], cmd: ['terminal', 'green'],
+    png: ['file-media', 'green'], jpg: ['file-media', 'green'], jpeg: ['file-media', 'green'], gif: ['file-media', 'green'],
+    svg: ['file-media', 'green'], webp: ['file-media', 'green'], ico: ['file-media', 'green'], bmp: ['file-media', 'green'],
+    pdf: ['file-pdf', 'red'], zip: ['file-zip', 'gray'], gz: ['file-zip', 'gray'], tar: ['file-zip', 'gray'], '7z': ['file-zip', 'gray'],
+    lock: ['lock', 'gray'], exe: ['file-binary', 'gray'], dll: ['file-binary', 'gray'], wasm: ['file-binary', 'gray'],
+  };
+  const BY_NAME = {
+    'package.json': ['package', 'green'], 'package-lock.json': ['lock', 'gray'], 'yarn.lock': ['lock', 'gray'], 'pnpm-lock.yaml': ['lock', 'gray'],
+    '.gitignore': ['eye-closed', 'gray'], '.gitattributes': ['eye-closed', 'gray'], dockerfile: ['server-environment', 'blue'],
+  };
+  function fileIcon(name) {
+    const lower = name.toLowerCase();
+    if (BY_NAME[lower]) return BY_NAME[lower];
+    if (/\.(test|spec)\.[a-z0-9]+$/.test(lower)) return ['beaker', 'green'];
+    const ext = lower.includes('.') ? lower.slice(lower.lastIndexOf('.') + 1) : '';
+    if (BY_EXT[ext]) return BY_EXT[ext];
+    if (CODE.includes(ext)) return ['file-code', 'blue'];
+    return ['file', 'gray'];
+  }
+
   // ---------- model access ----------
   function byId(id) { return S.rows.find((r) => r.id === id); }
 
@@ -86,20 +115,9 @@
     const top = el('div', 'h-top');
     const title = el('div', 'h-title');
     title.dataset.act = 'pick';
-    title.title = 'Change source';
-    title.append(icon(h.kind === 'branch' ? 'git-compare' : 'git-commit'), el('span', 'text', h.title), icon('chevron-down', 'caret'));
-    const tools = el('div', 'h-tools');
-    const anyExpanded = S.rows.some((r) => r.type === 'folder' && !collapsed.has(r.id));
-    if (S.mode === 'tree') {
-      tools.append(btn(anyExpanded ? 'collapse-all' : 'expand-all', anyExpanded ? 'Collapse all' : 'Expand all', 'toggleFolders'));
-    }
-    tools.append(btn(S.mode === 'tree' ? 'list-flat' : 'list-tree', S.mode === 'tree' ? 'View as list' : 'View as tree', 'mode'));
-    if (S.viewedEnabled) {
-      const all = S.totals.files > 0 && S.totals.viewed === S.totals.files;
-      tools.append(btn('check-all', all ? 'Mark all as not viewed' : 'Mark all as viewed', 'markAll'));
-    }
-    tools.append(btn('refresh', 'Refresh', 'refresh'));
-    top.append(title, tools);
+    title.title = (h.tooltip ? h.tooltip.trim() + '\n\n' : '') + 'Click to change source';
+    title.append(icon(h.kind === 'branch' ? 'git-compare' : 'git-commit', 'kind'), el('span', 'text', h.title), icon('chevron-down', 'caret'));
+    top.append(title);
     headerEl.append(top);
     if (h.error) headerEl.append(el('div', 'h-error', h.error));
     else if (h.sub) headerEl.append(el('div', 'h-sub', h.sub));
@@ -169,7 +187,12 @@
       row.append(c);
     }
 
-    row.append(icon(r.type === 'folder' ? (collapsed.has(r.id) ? 'folder' : 'folder-opened') : 'file', 'fileicon'));
+    if (r.type === 'folder') {
+      row.append(icon(collapsed.has(r.id) ? 'folder' : 'folder-opened', 'fileicon'));
+    } else {
+      const [name, color] = fileIcon(r.name);
+      row.append(icon(name, 'fileicon ic-' + color));
+    }
     row.append(el('span', 'name', r.name));
     if (r.type === 'file' && r.dir) row.append(el('span', 'dir', r.dir));
     row.append(el('span', 'spacer'));
@@ -362,8 +385,20 @@
   // ---------- host messages ----------
   window.addEventListener('message', (ev) => {
     const m = ev.data;
+    if (m.type === 'toggleFolders') {
+      const folders = S ? S.rows.filter((r) => r.type === 'folder') : [];
+      if (folders.some((r) => !collapsed.has(r.id))) folders.forEach((r) => collapsed.add(r.id));
+      else collapsed.clear();
+      persist();
+      if (S) render();
+      return;
+    }
     if (m.type !== 'state') return;
-    S = m.state;
+    applyState(m.state);
+  });
+
+  function applyState(state) {
+    S = state;
     const ids = new Set(S.rows.map((r) => r.id));
     selected = new Set([...selected].filter((id) => ids.has(id)));
     if (anchorId && !ids.has(anchorId)) anchorId = null;
@@ -383,7 +418,13 @@
     }
     render();
     if (changed && cp) scrollToFocus();
-  });
+  }
 
+  // Suppress the default Cut/Copy/Paste menu everywhere (rows add their own context).
+  document.body.setAttribute('data-vscode-context', JSON.stringify({ preventDefaultContextMenuItems: true }));
+
+  try {
+    applyState(JSON.parse(document.getElementById('init').textContent));
+  } catch (e) { /* the host will push the state shortly */ }
   post({ type: 'ready' });
 })();
