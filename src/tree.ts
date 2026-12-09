@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as g from './git';
+import { DECO_SCHEME } from './content';
 import { Resolved, Source, resolveSource } from './source';
 
 export class HeaderNode {
@@ -238,11 +239,15 @@ export class FilesProvider implements vscode.TreeDataProvider<Node> {
     const item = new vscode.TreeItem(base, vscode.TreeItemCollapsibleState.None);
     item.id = `f:${c.path}`;
     item.contextValue = 'file';
-    const st = ['A', 'M', 'D', 'R', 'C', 'T', 'U'].includes(c.status) ? c.status : 'M';
-    item.iconPath = {
-      dark: vscode.Uri.joinPath(this.extensionUri, 'media', `${st}-dark.svg`),
-      light: vscode.Uri.joinPath(this.extensionUri, 'media', `${st}-light.svg`),
-    };
+    if (this.cfg().get<string>('icons', 'file') === 'status') {
+      const st = ['A', 'M', 'D', 'R', 'C', 'T', 'U'].includes(c.status) ? c.status : 'M';
+      item.iconPath = {
+        dark: vscode.Uri.joinPath(this.extensionUri, 'media', `${st}-dark.svg`),
+        light: vscode.Uri.joinPath(this.extensionUri, 'media', `${st}-light.svg`),
+      };
+    } else {
+      item.resourceUri = vscode.Uri.from({ scheme: DECO_SCHEME, path: '/' + c.path, query: c.status });
+    }
     const dir = c.path.includes('/') ? c.path.slice(0, c.path.lastIndexOf('/')) : '';
     const stats = c.binary ? 'binary' : c.added !== undefined ? `+${c.added} -${c.deleted}` : '';
     const rename = c.oldPath ? `from ${c.oldPath}` : '';

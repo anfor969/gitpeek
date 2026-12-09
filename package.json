@@ -92,6 +92,7 @@
       "properties": {
         "gitpeek.baseBranch": { "type": "string", "default": "", "description": "Base branch for 'Branch vs base'. Empty = auto-detect (origin/HEAD, main, master)." },
         "gitpeek.openInNewTab": { "type": "boolean", "default": false, "description": "Open every diff in a new tab instead of reusing one preview tab." },
+        "gitpeek.icons": { "type": "string", "enum": ["file", "status"], "default": "file", "enumDescriptions": ["File-type icons, status letter as a gray badge on the right.", "Colored status letters (A/M/D/R) instead of file icons."], "description": "How to show file status in the list." },
         "gitpeek.view.mode": { "type": "string", "enum": ["tree", "list"], "default": "tree", "description": "Show changed files as a tree or a flat list." },
         "gitpeek.viewed.enabled": { "type": "boolean", "default": true, "description": "Show 'viewed' checkboxes and progress." },
         "gitpeek.viewed.markOnOpen": { "type": "boolean", "default": false, "description": "Automatically mark a file as viewed when its diff is opened." },

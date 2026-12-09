@@ -2,6 +2,17 @@ import * as vscode from 'vscode';
 import * as g from './git';
 
 export const SCHEME = 'gitpeek';
+export const DECO_SCHEME = 'gitpeek-file';
+
+// Badge only (no color): a colored decoration would also tint the file name.
+export class StatusDecorations implements vscode.FileDecorationProvider {
+  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
+    if (uri.scheme !== DECO_SCHEME || !uri.query) {
+      return undefined;
+    }
+    return new vscode.FileDecoration(uri.query, uri.query);
+  }
+}
 interface Payload {
   repo: string;
   rev: string; // '' => empty document

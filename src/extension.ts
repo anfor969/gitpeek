@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as g from './git';
 import * as path from 'path';
-import { ContentProvider, SCHEME, contentUri } from './content';
+import { ContentProvider, SCHEME, StatusDecorations, contentUri } from './content';
 import { Source, commitSource, pickRepo, pickSource } from './source';
 import { FileNode, FilesProvider, Node } from './tree';
 
@@ -88,6 +88,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   ctx.subscriptions.push(
     view,
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new ContentProvider()),
+    vscode.window.registerFileDecorationProvider(new StatusDecorations()),
     view.onDidChangeCheckboxState(async (e) => {
       for (const [node, state] of e.items) {
         if (node.type === 'file') {
