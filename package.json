@@ -1,18 +1,80 @@
 {
   "name": "gitpeek",
   "displayName": "gitpeek",
+  "description": "Browse changed files of a commit or of the current branch (vs main) in the Source Control sidebar.",
   "publisher": "local",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "engines": { "vscode": "^1.90.0" },
-  "main": "./src/extension.js",
+  "categories": ["SCM Providers"],
+  "main": "./out/extension.js",
   "activationEvents": ["onStartupFinished"],
+  "extensionDependencies": ["vscode.git"],
   "enabledApiProposals": ["contribSourceControlHistoryItemMenu"],
+  "scripts": {
+    "build": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "typecheck": "tsc --noEmit",
+    "package": "node esbuild.js --production && vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
   "contributes": {
-    "commands": [{ "command": "gitpeek.showInGraph", "title": "gitpeek: Show changes of this commit" }],
+    "views": {
+      "scm": [
+        { "id": "gitpeek.files", "name": "gitpeek", "icon": "$(diff-multiple)", "visibility": "visible" }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "gitpeek.files",
+        "contents": "Right-click a commit in the Graph and choose \"gitpeek: Show changed files\", or pick a source.\n[Pick source](command:gitpeek.pickSource)",
+        "when": "!gitpeek.hasSource"
+      }
+    ],
+    "commands": [
+      { "command": "gitpeek.showCommit", "title": "gitpeek: Show changed files" },
+      { "command": "gitpeek.pickSource", "title": "gitpeek: Pick source", "icon": "$(history)" },
+      { "command": "gitpeek.refresh", "title": "gitpeek: Refresh", "icon": "$(refresh)" },
+      { "command": "gitpeek.viewAsList", "title": "gitpeek: View as list", "icon": "$(list-flat)" },
+      { "command": "gitpeek.viewAsTree", "title": "gitpeek: View as tree", "icon": "$(list-tree)" },
+      { "command": "gitpeek.nextFile", "title": "gitpeek: Next file" },
+      { "command": "gitpeek.prevFile", "title": "gitpeek: Previous file" },
+      { "command": "gitpeek.openFile", "title": "gitpeek: Open diff" }
+    ],
     "menus": {
       "scm/historyItem/context": [
-        { "command": "gitpeek.showInGraph", "when": "scmProvider == git", "group": "0_gitpeek@1" }
+        { "command": "gitpeek.showCommit", "when": "scmProvider == git && !listMultiSelection", "group": "0_gitpeek@1" }
+      ],
+      "view/title": [
+        { "command": "gitpeek.pickSource", "when": "view == gitpeek.files", "group": "navigation@1" },
+        { "command": "gitpeek.viewAsList", "when": "view == gitpeek.files && config.gitpeek.view.mode == tree", "group": "navigation@2" },
+        { "command": "gitpeek.viewAsTree", "when": "view == gitpeek.files && config.gitpeek.view.mode == list", "group": "navigation@2" },
+        { "command": "gitpeek.refresh", "when": "view == gitpeek.files", "group": "navigation@3" }
+      ],
+      "commandPalette": [
+        { "command": "gitpeek.openFile", "when": "false" },
+        { "command": "gitpeek.showCommit", "when": "false" }
       ]
+    },
+    "keybindings": [
+      { "command": "gitpeek.nextFile", "key": "alt+]", "when": "gitpeek.hasSource" },
+      { "command": "gitpeek.prevFile", "key": "alt+[", "when": "gitpeek.hasSource" }
+    ],
+    "configuration": {
+      "title": "gitpeek",
+      "properties": {
+        "gitpeek.baseBranch": { "type": "string", "default": "", "description": "Base branch for 'Branch vs base'. Empty = auto-detect (origin/HEAD, main, master)." },
+        "gitpeek.openInNewTab": { "type": "boolean", "default": false, "description": "Open every diff in a new tab instead of reusing one preview tab." },
+        "gitpeek.view.mode": { "type": "string", "enum": ["tree", "list"], "default": "tree", "description": "Show changed files as a tree or a flat list." },
+        "gitpeek.viewed.enabled": { "type": "boolean", "default": true, "description": "Show 'viewed' checkboxes and progress." },
+        "gitpeek.viewed.markOnOpen": { "type": "boolean", "default": false, "description": "Automatically mark a file as viewed when its diff is opened." },
+        "gitpeek.commits.pageSize": { "type": "number", "default": 50, "description": "How many recent commits to list in the source picker." }
+      }
     }
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
   }
 }
