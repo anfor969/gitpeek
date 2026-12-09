@@ -15,7 +15,63 @@
   const listEl = el('div', 'list');
   listEl.tabIndex = 0;
   listEl.setAttribute('role', 'tree');
-  app.append(headerEl, listEl);
+  const listWrap = el('div', 'list-wrap');
+  const sb = el('div', 'sb');
+  const thumb = el('div', 'sb-thumb');
+  sb.append(thumb);
+  listWrap.append(listEl, sb);
+  app.append(headerEl, listWrap);
+
+  // Overlay scrollbar (does not take layout space, like the native ones).
+  let sbTimer = 0;
+  let sbMax = 0;
+  let sbThumbH = 0;
+  function updateSb() {
+    const { scrollHeight, clientHeight, scrollTop } = listEl;
+    if (scrollHeight <= clientHeight + 1) { sb.style.display = 'none'; return; }
+    sb.style.display = 'block';
+    sbThumbH = Math.max(24, (clientHeight * clientHeight) / scrollHeight);
+    sbMax = clientHeight - sbThumbH;
+    const top = (scrollTop / (scrollHeight - clientHeight)) * sbMax;
+    thumb.style.height = sbThumbH + 'px';
+    thumb.style.transform = 'translateY(' + top + 'px)';
+  }
+  listEl.addEventListener('scroll', () => {
+    updateSb();
+    sb.classList.add('active');
+    clearTimeout(sbTimer);
+    sbTimer = setTimeout(() => sb.classList.remove('active'), 900);
+  });
+  new ResizeObserver(updateSb).observe(listEl);
+  thumb.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startScroll = listEl.scrollTop;
+    const ratio = (listEl.scrollHeight - listEl.clientHeight) / (sbMax || 1);
+    sb.classList.add('dragging');
+    const move = (ev) => { listEl.scrollTop = startScroll + (ev.clientY - startY) * ratio; };
+    const up = () => {
+      sb.classList.remove('dragging');
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  });
+  sb.addEventListener('mousedown', (e) => {
+    if (e.target !== sb) return;
+    const dir = e.offsetY < thumb.getBoundingClientRect().top - sb.getBoundingClientRect().top ? -1 : 1;
+    listEl.scrollTop += dir * listEl.clientHeight * 0.9;
+  });
+
+  // "Keyboard mode": show hover-only controls on the focused row only after keyboard navigation.
+  document.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) listEl.classList.add('kbd');
+  }, true);
+  document.addEventListener('mousedown', () => listEl.classList.remove('kbd'), true);
+  document.addEventListener('mousemove', (e) => {
+    if (e.movementX || e.movementY) listEl.classList.remove('kbd');
+  });
 
   // ---------- helpers ----------
   function el(tag, cls, text) {
@@ -143,6 +199,7 @@
     hideTip();
     renderHeader();
     renderList();
+    updateSb();
   }
 
   function renderHeader() {
