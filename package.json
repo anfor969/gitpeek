@@ -125,6 +125,18 @@
         "title": "Collapse / Expand All Folders",
         "icon": "$(collapse-all)",
         "category": "gitpeek"
+      },
+      {
+        "command": "gitpeek.copyCommitHash",
+        "title": "Copy Commit Hash"
+      },
+      {
+        "command": "gitpeek.copyCommitMessage",
+        "title": "Copy Commit Message"
+      },
+      {
+        "command": "gitpeek.copyBranchName",
+        "title": "Copy Branch Name"
       }
     ],
     "menus": {
@@ -153,28 +165,53 @@
         },
         {
           "command": "gitpeek.markViewed",
-          "when": "webviewSection =~ /^gitpeek-/ && config.gitpeek.viewed.enabled && !gpAllViewed",
+          "when": "webviewSection =~ /^gitpeek-(file|folder)$/ && config.gitpeek.viewed.enabled && !gpAllViewed",
           "group": "2_viewed@1"
         },
         {
           "command": "gitpeek.unmarkViewed",
-          "when": "webviewSection =~ /^gitpeek-/ && config.gitpeek.viewed.enabled && !gpNoneViewed",
+          "when": "webviewSection =~ /^gitpeek-(file|folder)$/ && config.gitpeek.viewed.enabled && !gpNoneViewed",
           "group": "2_viewed@2"
         },
         {
           "command": "gitpeek.copyPath",
-          "when": "webviewSection =~ /^gitpeek-/",
+          "when": "webviewSection =~ /^gitpeek-(file|folder)$/",
           "group": "3_copy@1"
         },
         {
           "command": "gitpeek.copyRelativePath",
-          "when": "webviewSection =~ /^gitpeek-/",
+          "when": "webviewSection =~ /^gitpeek-(file|folder)$/",
           "group": "3_copy@2"
         },
         {
           "command": "gitpeek.revealInOS",
           "when": "webviewSection == 'gitpeek-file' && gpOne",
           "group": "4_reveal@1"
+        },
+        {
+          "command": "gitpeek.copyCommitHash",
+          "when": "webviewSection == 'gitpeek-source' && gpHasHash",
+          "group": "1_copy@1"
+        },
+        {
+          "command": "gitpeek.copyCommitMessage",
+          "when": "webviewSection == 'gitpeek-source' && gpHasHash",
+          "group": "1_copy@2"
+        },
+        {
+          "command": "gitpeek.copyBranchName",
+          "when": "webviewSection == 'gitpeek-source' && gpHasBranch",
+          "group": "1_copy@3"
+        },
+        {
+          "command": "gitpeek.pickSource",
+          "when": "webviewSection == 'gitpeek-source'",
+          "group": "2_source@1"
+        },
+        {
+          "command": "gitpeek.refresh",
+          "when": "webviewSection == 'gitpeek-source'",
+          "group": "2_source@2"
         }
       ],
       "commandPalette": [
@@ -220,6 +257,18 @@
         },
         {
           "command": "gitpeek.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.copyCommitHash",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.copyCommitMessage",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.copyBranchName",
           "when": "false"
         }
       ],

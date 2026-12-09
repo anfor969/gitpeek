@@ -21,7 +21,7 @@ export interface Row {
 
 export interface ViewState {
   hasSource: boolean;
-  header: { kind: 'branch' | 'commit' | 'none'; title: string; sub: string; tooltip?: string; error?: string };
+  header: { kind: 'branch' | 'commit' | 'none'; title: string; sub: string; tooltip?: string; hash?: string; message?: string; branch?: string; error?: string };
   totals: { files: number; added: number; deleted: number; viewed: number };
   viewedEnabled: boolean;
   mode: 'tree' | 'list';
@@ -102,12 +102,14 @@ export class Model {
         title: info.subject,
         sub: [info.shortId, info.author, info.date].join(' \u00b7 '),
         tooltip: await g.commitMessage(s.repo, s.id),
+        hash: s.id,
       };
     }
     const branch = await g.currentBranch(s.repo);
     const ahead = await g.countCommits(s.repo, `${r.from}..${r.to}`);
     return {
       kind: 'branch',
+      branch,
       title: `${branch} \u2192 ${s.base}`,
       sub: `${ahead} commit${ahead === 1 ? '' : 's'} \u00b7 merge-base ${r.from.slice(0, 7)}`,
     };

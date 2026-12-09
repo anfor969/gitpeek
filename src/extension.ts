@@ -183,6 +183,15 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
         await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(path.join(repo, p)));
       }
     }),
+    vscode.commands.registerCommand('gitpeek.copyCommitHash', (arg?: { hash?: string }) =>
+      arg?.hash ? vscode.env.clipboard.writeText(arg.hash) : undefined,
+    ),
+    vscode.commands.registerCommand('gitpeek.copyCommitMessage', (arg?: { message?: string }) =>
+      arg?.message ? vscode.env.clipboard.writeText(arg.message) : undefined,
+    ),
+    vscode.commands.registerCommand('gitpeek.copyBranchName', (arg?: { branch?: string }) =>
+      arg?.branch ? vscode.env.clipboard.writeText(arg.branch) : undefined,
+    ),
     vscode.commands.registerCommand('gitpeek.nextFile', () => step(1)),
     vscode.commands.registerCommand('gitpeek.prevFile', () => step(-1)),
     vscode.commands.registerCommand('gitpeek.refresh', () => refresh()),

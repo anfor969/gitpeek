@@ -219,6 +219,15 @@
     }
     headerEl.style.display = '';
     const h = S.header;
+    headerEl.setAttribute('data-vscode-context', JSON.stringify({
+      webviewSection: 'gitpeek-source',
+      gpHasHash: !!h.hash,
+      gpHasBranch: !!h.branch,
+      hash: h.hash,
+      message: (h.tooltip || h.title || '').trim(),
+      branch: h.branch,
+      preventDefaultContextMenuItems: true,
+    }));
     const top = el('div', 'h-top');
     const title = el('div', 'h-title');
     title.dataset.act = 'pick';
