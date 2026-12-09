@@ -37,7 +37,16 @@
       { "command": "gitpeek.viewAsTree", "title": "gitpeek: View as tree", "icon": "$(list-tree)" },
       { "command": "gitpeek.nextFile", "title": "gitpeek: Next file" },
       { "command": "gitpeek.prevFile", "title": "gitpeek: Previous file" },
-      { "command": "gitpeek.openFile", "title": "gitpeek: Open diff" }
+      { "command": "gitpeek.openFile", "title": "Open Diff" },
+      { "command": "gitpeek.openWorkingFile", "title": "Open File", "icon": "$(go-to-file)" },
+      { "command": "gitpeek.openAtRevision", "title": "Open File at This Revision" },
+      { "command": "gitpeek.markViewed", "title": "Mark as Viewed" },
+      { "command": "gitpeek.unmarkViewed", "title": "Mark as Not Viewed" },
+      { "command": "gitpeek.markAllViewed", "title": "gitpeek: Mark all as viewed" },
+      { "command": "gitpeek.unmarkAllViewed", "title": "gitpeek: Mark all as not viewed" },
+      { "command": "gitpeek.copyPath", "title": "Copy Path" },
+      { "command": "gitpeek.copyRelativePath", "title": "Copy Relative Path" },
+      { "command": "gitpeek.revealInOS", "title": "Reveal in File Explorer" }
     ],
     "menus": {
       "scm/historyItem/context": [
@@ -47,10 +56,30 @@
         { "command": "gitpeek.pickSource", "when": "view == gitpeek.files", "group": "navigation@1" },
         { "command": "gitpeek.viewAsList", "when": "view == gitpeek.files && config.gitpeek.view.mode == tree", "group": "navigation@2" },
         { "command": "gitpeek.viewAsTree", "when": "view == gitpeek.files && config.gitpeek.view.mode == list", "group": "navigation@2" },
-        { "command": "gitpeek.refresh", "when": "view == gitpeek.files", "group": "navigation@3" }
+        { "command": "gitpeek.refresh", "when": "view == gitpeek.files", "group": "navigation@3" },
+        { "command": "gitpeek.markAllViewed", "when": "view == gitpeek.files && config.gitpeek.viewed.enabled", "group": "1_viewed@1" },
+        { "command": "gitpeek.unmarkAllViewed", "when": "view == gitpeek.files && config.gitpeek.viewed.enabled", "group": "1_viewed@2" }
+      ],
+      "view/item/context": [
+        { "command": "gitpeek.openWorkingFile", "when": "view == gitpeek.files && viewItem == file", "group": "inline@1" },
+        { "command": "gitpeek.openFile", "when": "view == gitpeek.files && viewItem == file", "group": "1_open@1" },
+        { "command": "gitpeek.openWorkingFile", "when": "view == gitpeek.files && viewItem == file", "group": "1_open@2" },
+        { "command": "gitpeek.openAtRevision", "when": "view == gitpeek.files && viewItem == file", "group": "1_open@3" },
+        { "command": "gitpeek.markViewed", "when": "view == gitpeek.files && config.gitpeek.viewed.enabled && viewItem =~ /^(file|folder)$/", "group": "2_viewed@1" },
+        { "command": "gitpeek.unmarkViewed", "when": "view == gitpeek.files && config.gitpeek.viewed.enabled && viewItem =~ /^(file|folder)$/", "group": "2_viewed@2" },
+        { "command": "gitpeek.copyPath", "when": "view == gitpeek.files && viewItem =~ /^(file|folder)$/", "group": "3_copy@1" },
+        { "command": "gitpeek.copyRelativePath", "when": "view == gitpeek.files && viewItem =~ /^(file|folder)$/", "group": "3_copy@2" },
+        { "command": "gitpeek.revealInOS", "when": "view == gitpeek.files && viewItem == file", "group": "4_reveal@1" }
       ],
       "commandPalette": [
         { "command": "gitpeek.openFile", "when": "false" },
+        { "command": "gitpeek.openWorkingFile", "when": "false" },
+        { "command": "gitpeek.openAtRevision", "when": "false" },
+        { "command": "gitpeek.markViewed", "when": "false" },
+        { "command": "gitpeek.unmarkViewed", "when": "false" },
+        { "command": "gitpeek.copyPath", "when": "false" },
+        { "command": "gitpeek.copyRelativePath", "when": "false" },
+        { "command": "gitpeek.revealInOS", "when": "false" },
         { "command": "gitpeek.showCommit", "when": "false" }
       ]
     },

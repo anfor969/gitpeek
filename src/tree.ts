@@ -1,6 +1,5 @@
 import * as vscode from 'vscode';
 import * as g from './git';
-import { DECO_SCHEME } from './content';
 import { Resolved, Source, resolveSource } from './source';
 
 export class HeaderNode {
@@ -36,7 +35,7 @@ export class FilesProvider implements vscode.TreeDataProvider<Node> {
   private viewed: Record<string, true>;
   view?: vscode.TreeView<Node>;
 
-  constructor(private state: vscode.Memento) {
+  constructor(private state: vscode.Memento, private extensionUri: vscode.Uri) {
     this.viewed = state.get<Record<string, true>>(VIEWED_KEY, {});
   }
 
@@ -175,6 +174,32 @@ export class FilesProvider implements vscode.TreeDataProvider<Node> {
     this.view.description = this.viewedEnabled ? `${this.viewedCount()}/${n} viewed` : `${n} files`;
   }
 
+  filesOf(el: Node): g.FileChange[] {
+    if (el.type === 'file') {
+      return [el.change];
+    }
+    if (el.type === 'folder') {
+      return el.children.flatMap((c) => this.filesOf(c));
+    }
+    return [];
+  }
+
+  allFiles(): g.FileChange[] {
+    return this.files;
+  }
+
+  async setViewedMany(changes: g.FileChange[], value: boolean): Promise<void> {
+    for (const c of changes) {
+      const k = this.key(c);
+      if (value) {
+        this.viewed[k] = true;
+      } else {
+        delete this.viewed[k];
+      }
+    }
+    await this.state.update(VIEWED_KEY, this.viewed);
+  }
+
   getParent(el: Node): Node | undefined {
     return el.type === 'header' ? undefined : el.parent;
   }
@@ -203,7 +228,7 @@ export class FilesProvider implements vscode.TreeDataProvider<Node> {
     if (el.type === 'folder') {
       const item = new vscode.TreeItem(el.name, vscode.TreeItemCollapsibleState.Expanded);
       item.id = `d:${el.path}`;
-      item.resourceUri = vscode.Uri.from({ scheme: DECO_SCHEME, path: '/' + el.path });
+      item.contextValue = 'folder';
       item.iconPath = vscode.ThemeIcon.Folder;
       return item;
     }
@@ -212,8 +237,12 @@ export class FilesProvider implements vscode.TreeDataProvider<Node> {
     const base = c.path.split('/').pop()!;
     const item = new vscode.TreeItem(base, vscode.TreeItemCollapsibleState.None);
     item.id = `f:${c.path}`;
-    item.resourceUri = vscode.Uri.from({ scheme: DECO_SCHEME, path: '/' + c.path, query: c.status });
-    item.iconPath = vscode.ThemeIcon.File;
+    item.contextValue = 'file';
+    const st = ['A', 'M', 'D', 'R', 'C', 'T', 'U'].includes(c.status) ? c.status : 'M';
+    item.iconPath = {
+      dark: vscode.Uri.joinPath(this.extensionUri, 'media', `${st}-dark.svg`),
+      light: vscode.Uri.joinPath(this.extensionUri, 'media', `${st}-light.svg`),
+    };
     const dir = c.path.includes('/') ? c.path.slice(0, c.path.lastIndexOf('/')) : '';
     const stats = c.binary ? 'binary' : c.added !== undefined ? `+${c.added} -${c.deleted}` : '';
     const rename = c.oldPath ? `from ${c.oldPath}` : '';
@@ -228,3 +257,4 @@ export class FilesProvider implements vscode.TreeDataProvider<Node> {
     return item;
   }
 }
+

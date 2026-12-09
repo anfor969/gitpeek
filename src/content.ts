@@ -2,8 +2,6 @@ import * as vscode from 'vscode';
 import * as g from './git';
 
 export const SCHEME = 'gitpeek';
-export const DECO_SCHEME = 'gitpeek-file';
-
 interface Payload {
   repo: string;
   rev: string; // '' => empty document
@@ -33,22 +31,3 @@ export class ContentProvider implements vscode.TextDocumentContentProvider {
   }
 }
 
-const COLORS: Record<string, string> = {
-  A: 'gitDecoration.addedResourceForeground',
-  M: 'gitDecoration.modifiedResourceForeground',
-  D: 'gitDecoration.deletedResourceForeground',
-  R: 'gitDecoration.renamedResourceForeground',
-  C: 'gitDecoration.renamedResourceForeground',
-  T: 'gitDecoration.modifiedResourceForeground',
-  U: 'gitDecoration.conflictingResourceForeground',
-};
-
-export class StatusDecorations implements vscode.FileDecorationProvider {
-  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-    if (uri.scheme !== DECO_SCHEME || !uri.query) {
-      return undefined;
-    }
-    const status = uri.query;
-    return new vscode.FileDecoration(status, status, new vscode.ThemeColor(COLORS[status] ?? COLORS.M));
-  }
-}
