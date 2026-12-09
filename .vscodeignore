@@ -5,3 +5,5 @@ esbuild.js
 tsconfig.json
 **/*.map
 .gitignore
+gitpeek.code-workspace
+*.vsix
