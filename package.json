@@ -4,12 +4,22 @@
   "description": "Browse changed files of a commit or of the current branch (vs main) in the Source Control sidebar.",
   "publisher": "local",
   "version": "0.1.0",
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["SCM Providers"],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "SCM Providers"
+  ],
   "main": "./out/extension.js",
-  "activationEvents": ["onStartupFinished"],
-  "extensionDependencies": ["vscode.git"],
-  "enabledApiProposals": ["contribSourceControlHistoryItemMenu"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "enabledApiProposals": [
+    "contribSourceControlHistoryItemMenu"
+  ],
   "scripts": {
     "build": "node esbuild.js",
     "watch": "node esbuild.js --watch",
@@ -19,90 +29,242 @@
   "contributes": {
     "views": {
       "scm": [
-        { "id": "gitpeek.files", "name": "gitpeek", "icon": "$(diff-multiple)", "visibility": "visible" }
+        {
+          "type": "webview",
+          "id": "gitpeek.files",
+          "name": "gitpeek",
+          "visibility": "visible"
+        }
       ]
     },
-    "viewsWelcome": [
-      {
-        "view": "gitpeek.files",
-        "contents": "Right-click a commit in the Graph and choose \"gitpeek: Show changed files\", or pick a source.\n[Pick source](command:gitpeek.pickSource)",
-        "when": "!gitpeek.hasSource"
-      }
-    ],
     "commands": [
-      { "command": "gitpeek.showCommit", "title": "gitpeek: Show changed files" },
-      { "command": "gitpeek.pickSource", "title": "gitpeek: Pick source", "icon": "$(history)" },
-      { "command": "gitpeek.refresh", "title": "gitpeek: Refresh", "icon": "$(refresh)" },
-      { "command": "gitpeek.viewAsList", "title": "gitpeek: View as list", "icon": "$(list-flat)" },
-      { "command": "gitpeek.viewAsTree", "title": "gitpeek: View as tree", "icon": "$(list-tree)" },
-      { "command": "gitpeek.nextFile", "title": "gitpeek: Next file" },
-      { "command": "gitpeek.prevFile", "title": "gitpeek: Previous file" },
-      { "command": "gitpeek.openFile", "title": "Open Diff" },
-      { "command": "gitpeek.openWorkingFile", "title": "Open File", "icon": "$(go-to-file)" },
-      { "command": "gitpeek.openAtRevision", "title": "Open File at This Revision" },
-      { "command": "gitpeek.markViewed", "title": "Mark as Viewed" },
-      { "command": "gitpeek.unmarkViewed", "title": "Mark as Not Viewed" },
-      { "command": "gitpeek.markAllViewed", "title": "gitpeek: Mark all as viewed" },
-      { "command": "gitpeek.unmarkAllViewed", "title": "gitpeek: Mark all as not viewed" },
-      { "command": "gitpeek.copyPath", "title": "Copy Path" },
-      { "command": "gitpeek.copyRelativePath", "title": "Copy Relative Path" },
-      { "command": "gitpeek.revealInOS", "title": "Reveal in File Explorer" }
+      {
+        "command": "gitpeek.showCommit",
+        "title": "gitpeek: Show changed files"
+      },
+      {
+        "command": "gitpeek.pickSource",
+        "title": "gitpeek: Pick source",
+        "icon": "$(history)"
+      },
+      {
+        "command": "gitpeek.refresh",
+        "title": "gitpeek: Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "gitpeek.viewAsList",
+        "title": "gitpeek: View as list",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "gitpeek.viewAsTree",
+        "title": "gitpeek: View as tree",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "gitpeek.nextFile",
+        "title": "gitpeek: Next file"
+      },
+      {
+        "command": "gitpeek.prevFile",
+        "title": "gitpeek: Previous file"
+      },
+      {
+        "command": "gitpeek.openWorkingFile",
+        "title": "Open File",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "gitpeek.openAtRevision",
+        "title": "Open File at This Revision"
+      },
+      {
+        "command": "gitpeek.markViewed",
+        "title": "Mark as Viewed"
+      },
+      {
+        "command": "gitpeek.unmarkViewed",
+        "title": "Mark as Not Viewed"
+      },
+      {
+        "command": "gitpeek.markAllViewed",
+        "title": "gitpeek: Mark all as viewed"
+      },
+      {
+        "command": "gitpeek.unmarkAllViewed",
+        "title": "gitpeek: Mark all as not viewed"
+      },
+      {
+        "command": "gitpeek.copyPath",
+        "title": "Copy Path"
+      },
+      {
+        "command": "gitpeek.copyRelativePath",
+        "title": "Copy Relative Path"
+      },
+      {
+        "command": "gitpeek.revealInOS",
+        "title": "Reveal in File Explorer"
+      },
+      {
+        "command": "gitpeek.openFile",
+        "title": "Open Diff"
+      }
     ],
     "menus": {
       "scm/historyItem/context": [
-        { "command": "gitpeek.showCommit", "when": "scmProvider == git && !listMultiSelection", "group": "0_gitpeek@1" }
+        {
+          "command": "gitpeek.showCommit",
+          "when": "scmProvider == git && !listMultiSelection",
+          "group": "0_gitpeek@1"
+        }
       ],
-      "view/title": [
-        { "command": "gitpeek.pickSource", "when": "view == gitpeek.files", "group": "navigation@1" },
-        { "command": "gitpeek.viewAsList", "when": "view == gitpeek.files && config.gitpeek.view.mode == tree", "group": "navigation@2" },
-        { "command": "gitpeek.viewAsTree", "when": "view == gitpeek.files && config.gitpeek.view.mode == list", "group": "navigation@2" },
-        { "command": "gitpeek.refresh", "when": "view == gitpeek.files", "group": "navigation@3" },
-        { "command": "gitpeek.markAllViewed", "when": "view == gitpeek.files && config.gitpeek.viewed.enabled", "group": "1_viewed@1" },
-        { "command": "gitpeek.unmarkAllViewed", "when": "view == gitpeek.files && config.gitpeek.viewed.enabled", "group": "1_viewed@2" }
-      ],
-      "view/item/context": [
-        { "command": "gitpeek.openWorkingFile", "when": "view == gitpeek.files && viewItem == file", "group": "inline@1" },
-        { "command": "gitpeek.openFile", "when": "view == gitpeek.files && viewItem == file", "group": "1_open@1" },
-        { "command": "gitpeek.openWorkingFile", "when": "view == gitpeek.files && viewItem == file", "group": "1_open@2" },
-        { "command": "gitpeek.openAtRevision", "when": "view == gitpeek.files && viewItem == file", "group": "1_open@3" },
-        { "command": "gitpeek.markViewed", "when": "view == gitpeek.files && config.gitpeek.viewed.enabled && viewItem =~ /^(file|folder)$/", "group": "2_viewed@1" },
-        { "command": "gitpeek.unmarkViewed", "when": "view == gitpeek.files && config.gitpeek.viewed.enabled && viewItem =~ /^(file|folder)$/", "group": "2_viewed@2" },
-        { "command": "gitpeek.copyPath", "when": "view == gitpeek.files && viewItem =~ /^(file|folder)$/", "group": "3_copy@1" },
-        { "command": "gitpeek.copyRelativePath", "when": "view == gitpeek.files && viewItem =~ /^(file|folder)$/", "group": "3_copy@2" },
-        { "command": "gitpeek.revealInOS", "when": "view == gitpeek.files && viewItem == file", "group": "4_reveal@1" }
+      "webview/context": [
+        {
+          "command": "gitpeek.openFile",
+          "when": "webviewSection == 'gitpeek-file' && gpOne",
+          "group": "1_open@1"
+        },
+        {
+          "command": "gitpeek.openWorkingFile",
+          "when": "webviewSection == 'gitpeek-file'",
+          "group": "1_open@2"
+        },
+        {
+          "command": "gitpeek.openAtRevision",
+          "when": "webviewSection == 'gitpeek-file'",
+          "group": "1_open@3"
+        },
+        {
+          "command": "gitpeek.markViewed",
+          "when": "config.gitpeek.viewed.enabled && !gpAllViewed",
+          "group": "2_viewed@1"
+        },
+        {
+          "command": "gitpeek.unmarkViewed",
+          "when": "config.gitpeek.viewed.enabled && !gpNoneViewed",
+          "group": "2_viewed@2"
+        },
+        {
+          "command": "gitpeek.copyPath",
+          "when": "webviewSection =~ /^gitpeek-/",
+          "group": "3_copy@1"
+        },
+        {
+          "command": "gitpeek.copyRelativePath",
+          "when": "webviewSection =~ /^gitpeek-/",
+          "group": "3_copy@2"
+        },
+        {
+          "command": "gitpeek.revealInOS",
+          "when": "webviewSection == 'gitpeek-file' && gpOne",
+          "group": "4_reveal@1"
+        }
       ],
       "commandPalette": [
-        { "command": "gitpeek.openFile", "when": "false" },
-        { "command": "gitpeek.openWorkingFile", "when": "false" },
-        { "command": "gitpeek.openAtRevision", "when": "false" },
-        { "command": "gitpeek.markViewed", "when": "false" },
-        { "command": "gitpeek.unmarkViewed", "when": "false" },
-        { "command": "gitpeek.copyPath", "when": "false" },
-        { "command": "gitpeek.copyRelativePath", "when": "false" },
-        { "command": "gitpeek.revealInOS", "when": "false" },
-        { "command": "gitpeek.showCommit", "when": "false" }
+        {
+          "command": "gitpeek.openFile",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.openWorkingFile",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.openAtRevision",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.markViewed",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.unmarkViewed",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.copyPath",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.copyRelativePath",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.revealInOS",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.showCommit",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "gitpeek.viewAsTree",
+          "when": "false"
+        }
       ]
     },
     "keybindings": [
-      { "command": "gitpeek.nextFile", "key": "alt+]", "when": "gitpeek.hasSource" },
-      { "command": "gitpeek.prevFile", "key": "alt+[", "when": "gitpeek.hasSource" }
+      {
+        "command": "gitpeek.nextFile",
+        "key": "alt+]",
+        "when": "gitpeek.hasSource"
+      },
+      {
+        "command": "gitpeek.prevFile",
+        "key": "alt+[",
+        "when": "gitpeek.hasSource"
+      }
     ],
     "configuration": {
       "title": "gitpeek",
       "properties": {
-        "gitpeek.baseBranch": { "type": "string", "default": "", "description": "Base branch for 'Branch vs base'. Empty = auto-detect (origin/HEAD, main, master)." },
-        "gitpeek.openInNewTab": { "type": "boolean", "default": false, "description": "Open every diff in a new tab instead of reusing one preview tab." },
-        "gitpeek.icons": { "type": "string", "enum": ["file", "status"], "default": "file", "enumDescriptions": ["File-type icons, status letter as a gray badge on the right.", "Colored status letters (A/M/D/R) instead of file icons."], "description": "How to show file status in the list." },
-        "gitpeek.view.mode": { "type": "string", "enum": ["tree", "list"], "default": "tree", "description": "Show changed files as a tree or a flat list." },
-        "gitpeek.viewed.enabled": { "type": "boolean", "default": true, "description": "Show 'viewed' checkboxes and progress." },
-        "gitpeek.viewed.markOnOpen": { "type": "boolean", "default": false, "description": "Automatically mark a file as viewed when its diff is opened." },
-        "gitpeek.commits.pageSize": { "type": "number", "default": 50, "description": "How many recent commits to list in the source picker." }
+        "gitpeek.baseBranch": {
+          "type": "string",
+          "default": "",
+          "description": "Base branch for 'Branch vs base'. Empty = auto-detect (origin/HEAD, main, master)."
+        },
+        "gitpeek.openInNewTab": {
+          "type": "boolean",
+          "default": false,
+          "description": "Open every diff in a new tab instead of reusing one preview tab."
+        },
+        "gitpeek.view.mode": {
+          "type": "string",
+          "enum": [
+            "tree",
+            "list"
+          ],
+          "default": "tree",
+          "description": "Show changed files as a tree or a flat list."
+        },
+        "gitpeek.viewed.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show 'viewed' checkboxes and progress."
+        },
+        "gitpeek.viewed.markOnOpen": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically mark a file as viewed when its diff is opened."
+        },
+        "gitpeek.commits.pageSize": {
+          "type": "number",
+          "default": 50,
+          "description": "How many recent commits to list in the source picker."
+        }
       }
     }
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.90.0",
+    "@vscode/codicons": "^0.0.46-24",
     "@vscode/vsce": "^3.0.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.6.0"

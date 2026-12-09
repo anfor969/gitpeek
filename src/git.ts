@@ -167,3 +167,8 @@ export async function diffRange(repo: string, from: string, to: string): Promise
 export function showFile(repo: string, rev: string, path: string): Promise<string> {
   return git(repo, ['show', `${rev}:${path}`]);
 }
+
+export async function countCommits(repo: string, range: string): Promise<number> {
+  const out = await tryGit(repo, ['rev-list', '--count', range]);
+  return Number(out ?? 0) || 0;
+}

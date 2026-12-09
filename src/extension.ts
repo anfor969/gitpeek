@@ -1,42 +1,43 @@
 import * as vscode from 'vscode';
-import * as g from './git';
 import * as path from 'path';
-import { ContentProvider, SCHEME, StatusDecorations, contentUri } from './content';
+import * as g from './git';
+import { ContentProvider, SCHEME, contentUri } from './content';
+import { Model } from './model';
 import { Source, commitSource, pickRepo, pickSource } from './source';
-import { FileNode, FilesProvider, Node } from './tree';
+import { FilesView } from './view';
 
 const SOURCE_KEY = 'gitpeek.source';
 
+/** Argument shape passed by the webview context menu / our own webview messages. */
+interface PathsArg {
+  paths?: string[];
+}
+
 export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
-  const provider = new FilesProvider(ctx.workspaceState, ctx.extensionUri);
-  const view = vscode.window.createTreeView('gitpeek.files', {
-    treeDataProvider: provider,
-    showCollapseAll: true,
-    canSelectMany: true,
-  });
-  provider.view = view;
-  let current: FileNode | undefined;
+  const model = new Model(ctx.workspaceState);
+  const view = new FilesView(ctx, model);
 
   const setContext = (has: boolean) => vscode.commands.executeCommand('setContext', 'gitpeek.hasSource', has);
 
   async function activateSource(s: Source | undefined, focus = false): Promise<void> {
-    current = undefined;
     await ctx.workspaceState.update(SOURCE_KEY, s);
-    await provider.setSource(s);
+    await model.setSource(s);
     await setContext(!!s);
     if (s && focus) {
       await vscode.commands.executeCommand('gitpeek.files.focus');
     }
   }
 
-  async function openFile(node: FileNode, markViewed = true): Promise<void> {
-    const r = provider.resolved;
-    const s = provider.source;
-    if (!r || !s) {
+  const pathsOf = (arg?: PathsArg): string[] => arg?.paths ?? [];
+
+  async function openDiff(p: string, markViewed = true): Promise<void> {
+    const r = model.resolved;
+    const s = model.source;
+    const c = model.byPath(p);
+    if (!r || !s || !c) {
       return;
     }
-    current = node;
-    const c = node.change;
+    model.select(p);
     const left =
       c.status === 'A' ? contentUri(s.repo, '', c.path) : contentUri(s.repo, r.from, c.oldPath ?? c.path, c.binary);
     const right = c.status === 'D' ? contentUri(s.repo, '', c.path) : contentUri(s.repo, r.to, c.path, c.binary);
@@ -46,112 +47,88 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       preview: !cfg.get<boolean>('openInNewTab', false),
       preserveFocus: true,
     });
-    if (markViewed && provider.viewedEnabled && cfg.get<boolean>('viewed.markOnOpen', false) && !provider.isViewed(c)) {
-      await provider.setViewed(c, true);
-      provider.rerender();
+    if (markViewed && model.viewedEnabled && cfg.get<boolean>('viewed.markOnOpen', false) && !model.isViewed(c)) {
+      await model.setViewed([p], true);
     }
-  }
-
-  // Context-menu commands receive (clickedNode, selectedNodes).
-  function targets(node: Node, nodes?: Node[]): Node[] {
-    return nodes && nodes.length > 1 && nodes.includes(node) ? nodes : [node];
-  }
-
-  async function setViewed(nodes: Node[] | undefined, value: boolean): Promise<void> {
-    const changes = nodes ? nodes.flatMap((n) => provider.filesOf(n)) : provider.allFiles();
-    await provider.setViewedMany(changes, value);
-    provider.rerender();
   }
 
   async function step(delta: 1 | -1): Promise<void> {
-    const order = provider.order;
+    const order = model.order;
     if (order.length === 0) {
       return;
     }
-    let idx = current ? order.indexOf(current) : -1;
-    if (idx === -1 && current) {
-      idx = order.findIndex((n) => n.change.path === current!.change.path);
-    }
+    const idx = model.currentPath ? order.indexOf(model.currentPath) : -1;
     const next = idx === -1 ? (delta === 1 ? 0 : order.length - 1) : idx + delta;
     if (next < 0 || next >= order.length) {
       return;
     }
-    const node = order[next];
-    try {
-      await view.reveal(node, { select: true, focus: false });
-    } catch {
-      /* node may not be revealable yet */
-    }
-    await openFile(node);
+    await openDiff(order[next]);
   }
 
   ctx.subscriptions.push(
-    view,
+    vscode.window.registerWebviewViewProvider(FilesView.viewType, view),
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new ContentProvider()),
-    vscode.window.registerFileDecorationProvider(new StatusDecorations()),
-    view.onDidChangeCheckboxState(async (e) => {
-      for (const [node, state] of e.items) {
-        if (node.type === 'file') {
-          await provider.setViewed(node.change, state === vscode.TreeItemCheckboxState.Checked);
-        }
-      }
-      provider.updateDescription();
-    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('gitpeek')) {
-        provider.rerender();
+        model.rerender();
       }
     }),
-    vscode.commands.registerCommand('gitpeek.openFile', (node: FileNode) => openFile(node)),
-    vscode.commands.registerCommand('gitpeek.openWorkingFile', async (node: FileNode, nodes?: Node[]) => {
-      const repo = provider.source?.repo;
+    vscode.commands.registerCommand('gitpeek.openFile', (arg?: PathsArg) => {
+      const p = pathsOf(arg)[0];
+      return p ? openDiff(p) : undefined;
+    }),
+    vscode.commands.registerCommand('gitpeek.openWorkingFile', async (arg?: PathsArg) => {
+      const repo = model.source?.repo;
       if (!repo) {
         return;
       }
-      for (const n of targets(node, nodes)) {
-        if (n.type !== 'file') {
+      for (const p of pathsOf(arg)) {
+        if (model.byPath(p)?.status === 'D') {
+          vscode.window.showInformationMessage(`${p} does not exist in the working tree.`);
           continue;
         }
-        if (n.change.status === 'D') {
-          vscode.window.showInformationMessage(`${n.change.path} does not exist in the working tree.`);
-          continue;
-        }
-        await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(path.join(repo, n.change.path)));
+        await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(path.join(repo, p)));
       }
     }),
-    vscode.commands.registerCommand('gitpeek.openAtRevision', async (node: FileNode) => {
-      const r = provider.resolved;
-      const s = provider.source;
-      if (!r || !s || node.type !== 'file') {
+    vscode.commands.registerCommand('gitpeek.openAtRevision', async (arg?: PathsArg) => {
+      const r = model.resolved;
+      const s = model.source;
+      if (!r || !s) {
         return;
       }
-      const c = node.change;
-      const uri =
-        c.status === 'D' ? contentUri(s.repo, r.from, c.oldPath ?? c.path, c.binary) : contentUri(s.repo, r.to, c.path, c.binary);
-      await vscode.commands.executeCommand('vscode.open', uri);
+      for (const p of pathsOf(arg)) {
+        const c = model.byPath(p);
+        if (!c) {
+          continue;
+        }
+        const uri =
+          c.status === 'D'
+            ? contentUri(s.repo, r.from, c.oldPath ?? c.path, c.binary)
+            : contentUri(s.repo, r.to, c.path, c.binary);
+        await vscode.commands.executeCommand('vscode.open', uri);
+      }
     }),
-    vscode.commands.registerCommand('gitpeek.markViewed', (node: Node, nodes?: Node[]) => setViewed(targets(node, nodes), true)),
-    vscode.commands.registerCommand('gitpeek.unmarkViewed', (node: Node, nodes?: Node[]) => setViewed(targets(node, nodes), false)),
-    vscode.commands.registerCommand('gitpeek.markAllViewed', () => setViewed(undefined, true)),
-    vscode.commands.registerCommand('gitpeek.unmarkAllViewed', () => setViewed(undefined, false)),
-    vscode.commands.registerCommand('gitpeek.copyPath', async (node: Node, nodes?: Node[]) => {
-      const repo = provider.source?.repo ?? '';
-      const files = targets(node, nodes).flatMap((n) => provider.filesOf(n));
-      await vscode.env.clipboard.writeText(files.map((f) => path.join(repo, f.path)).join('\n'));
+    vscode.commands.registerCommand('gitpeek.markViewed', (arg?: PathsArg) => model.setViewed(pathsOf(arg), true)),
+    vscode.commands.registerCommand('gitpeek.unmarkViewed', (arg?: PathsArg) => model.setViewed(pathsOf(arg), false)),
+    vscode.commands.registerCommand('gitpeek.markAllViewed', () => model.setViewed(model.allPaths(), true)),
+    vscode.commands.registerCommand('gitpeek.unmarkAllViewed', () => model.setViewed(model.allPaths(), false)),
+    vscode.commands.registerCommand('gitpeek.copyPath', async (arg?: PathsArg) => {
+      const repo = model.source?.repo ?? '';
+      await vscode.env.clipboard.writeText(pathsOf(arg).map((p) => path.join(repo, p)).join('\n'));
     }),
-    vscode.commands.registerCommand('gitpeek.copyRelativePath', async (node: Node, nodes?: Node[]) => {
-      const files = targets(node, nodes).flatMap((n) => provider.filesOf(n));
-      await vscode.env.clipboard.writeText(files.map((f) => f.path).join('\n'));
+    vscode.commands.registerCommand('gitpeek.copyRelativePath', async (arg?: PathsArg) => {
+      await vscode.env.clipboard.writeText(pathsOf(arg).join('\n'));
     }),
-    vscode.commands.registerCommand('gitpeek.revealInOS', async (node: FileNode) => {
-      const repo = provider.source?.repo;
-      if (repo && node.type === 'file') {
-        await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(path.join(repo, node.change.path)));
+    vscode.commands.registerCommand('gitpeek.revealInOS', async (arg?: PathsArg) => {
+      const repo = model.source?.repo;
+      const p = pathsOf(arg)[0];
+      if (repo && p) {
+        await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(path.join(repo, p)));
       }
     }),
     vscode.commands.registerCommand('gitpeek.nextFile', () => step(1)),
     vscode.commands.registerCommand('gitpeek.prevFile', () => step(-1)),
-    vscode.commands.registerCommand('gitpeek.refresh', () => provider.load()),
+    vscode.commands.registerCommand('gitpeek.refresh', () => model.load()),
     vscode.commands.registerCommand('gitpeek.viewAsList', () =>
       vscode.workspace.getConfiguration('gitpeek').update('view.mode', 'list', vscode.ConfigurationTarget.Global),
     ),
@@ -159,7 +136,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       vscode.workspace.getConfiguration('gitpeek').update('view.mode', 'tree', vscode.ConfigurationTarget.Global),
     ),
     vscode.commands.registerCommand('gitpeek.pickSource', async () => {
-      const s = await pickSource(provider.source);
+      const s = await pickSource(model.source);
       if (s) {
         await activateSource(s);
       }
@@ -168,7 +145,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     vscode.commands.registerCommand('gitpeek.showCommit', async (repoArg: any, item: { id: string }) => {
       const root: string | undefined =
         repoArg?.rootUri?.fsPath ?? repoArg?.repository?.root ?? repoArg?.root ?? undefined;
-      const repo = await pickRepo(root ?? provider.source?.repo);
+      const repo = await pickRepo(root ?? model.source?.repo);
       if (!repo || !item?.id) {
         return;
       }
@@ -184,7 +161,8 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   // Restore previous source if it is still valid.
   const saved = ctx.workspaceState.get<Source>(SOURCE_KEY);
   if (saved) {
-    const ok = saved.kind === 'commit' ? await g.verifyCommit(saved.repo, saved.id) : await g.verifyCommit(saved.repo, saved.base);
+    const ok =
+      saved.kind === 'commit' ? await g.verifyCommit(saved.repo, saved.id) : await g.verifyCommit(saved.repo, saved.base);
     await activateSource(ok ? saved : undefined);
   } else {
     await setContext(false);

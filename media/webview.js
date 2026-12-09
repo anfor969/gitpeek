@@ -1,0 +1,389 @@
+/* gitpeek webview: dumb renderer. State comes from the extension host. */
+(function () {
+  const vscode = acquireVsCodeApi();
+  const saved = vscode.getState() || {};
+
+  /** @type {any} */ let S = null;
+  let selected = new Set();
+  let anchorId = null;
+  let focusId = null;
+  let lastCurrent = null;
+  const collapsed = new Set(saved.collapsed || []);
+
+  const app = document.getElementById('app');
+  const headerEl = el('div', 'header');
+  const listEl = el('div', 'list');
+  listEl.tabIndex = 0;
+  listEl.setAttribute('role', 'tree');
+  app.append(headerEl, listEl);
+
+  // ---------- helpers ----------
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function icon(name, cls) {
+    return el('span', 'codicon codicon-' + name + (cls ? ' ' + cls : ''));
+  }
+  function btn(iconName, title, act, active) {
+    const b = el('button', 'btn' + (active ? ' active' : ''));
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.dataset.act = act;
+    b.append(icon(iconName));
+    return b;
+  }
+  const post = (m) => vscode.postMessage(m);
+  const persist = () => vscode.setState({ collapsed: [...collapsed] });
+
+  // ---------- model access ----------
+  function byId(id) { return S.rows.find((r) => r.id === id); }
+
+  function visibleRows() {
+    const out = [];
+    let hideBelow = Infinity;
+    for (const r of S.rows) {
+      if (r.depth > hideBelow) continue;
+      hideBelow = Infinity;
+      out.push(r);
+      if (r.type === 'folder' && collapsed.has(r.id)) hideBelow = r.depth;
+    }
+    return out;
+  }
+
+  function filesUnder(row) {
+    if (row.type === 'file') return [row];
+    const i = S.rows.indexOf(row);
+    const out = [];
+    for (let j = i + 1; j < S.rows.length && S.rows[j].depth > row.depth; j++) {
+      if (S.rows[j].type === 'file') out.push(S.rows[j]);
+    }
+    return out;
+  }
+
+  function pathsOf(rows) {
+    const set = new Map();
+    for (const r of rows) for (const f of filesUnder(r)) set.set(f.path, f);
+    return [...set.values()];
+  }
+
+  // ---------- rendering ----------
+  function render() {
+    renderHeader();
+    renderList();
+  }
+
+  function renderHeader() {
+    headerEl.replaceChildren();
+    if (!S.hasSource) {
+      headerEl.style.display = 'none';
+      return;
+    }
+    headerEl.style.display = '';
+    const h = S.header;
+    const top = el('div', 'h-top');
+    const title = el('div', 'h-title');
+    title.dataset.act = 'pick';
+    title.title = 'Change source';
+    title.append(icon(h.kind === 'branch' ? 'git-compare' : 'git-commit'), el('span', 'text', h.title), icon('chevron-down', 'caret'));
+    const tools = el('div', 'h-tools');
+    const anyExpanded = S.rows.some((r) => r.type === 'folder' && !collapsed.has(r.id));
+    if (S.mode === 'tree') {
+      tools.append(btn(anyExpanded ? 'collapse-all' : 'expand-all', anyExpanded ? 'Collapse all' : 'Expand all', 'toggleFolders'));
+    }
+    tools.append(btn(S.mode === 'tree' ? 'list-flat' : 'list-tree', S.mode === 'tree' ? 'View as list' : 'View as tree', 'mode'));
+    if (S.viewedEnabled) {
+      const all = S.totals.files > 0 && S.totals.viewed === S.totals.files;
+      tools.append(btn('check-all', all ? 'Mark all as not viewed' : 'Mark all as viewed', 'markAll'));
+    }
+    tools.append(btn('refresh', 'Refresh', 'refresh'));
+    top.append(title, tools);
+    headerEl.append(top);
+    if (h.error) headerEl.append(el('div', 'h-error', h.error));
+    else if (h.sub) headerEl.append(el('div', 'h-sub', h.sub));
+
+    const t = S.totals;
+    const stats = el('div', 'h-stats');
+    stats.append(el('span', '', `${t.files} file${t.files === 1 ? '' : 's'}`));
+    stats.append(el('span', 'add', `+${t.added}`), el('span', 'del', `\u2212${t.deleted}`));
+    stats.append(el('span', 'spacer'));
+    if (S.viewedEnabled) stats.append(el('span', '', `${t.viewed}/${t.files} viewed`));
+    headerEl.append(stats);
+    if (S.viewedEnabled && t.files > 0) {
+      const wrap = el('div', 'progress-wrap');
+      const bar = el('div', 'progress-bar');
+      bar.style.width = Math.round((t.viewed / t.files) * 100) + '%';
+      wrap.append(bar);
+      headerEl.append(wrap);
+    }
+  }
+
+  function renderList() {
+    const top = listEl.scrollTop;
+    listEl.replaceChildren();
+    if (!S.hasSource) {
+      const box = el('div', 'empty');
+      box.append(el('div', '', 'Right-click a commit in the Graph and choose "gitpeek: Show changed files", or pick a source.'));
+      const b = el('button', 'primary', 'Pick source');
+      b.dataset.act = 'pick';
+      box.append(b);
+      listEl.append(box);
+      return;
+    }
+    const vis = visibleRows();
+    if (vis.length === 0) {
+      listEl.append(el('div', 'empty', S.header.error ? '' : 'No changes.'));
+      return;
+    }
+    if (!focusId || !vis.some((r) => r.id === focusId)) focusId = vis[0].id;
+    for (const r of vis) listEl.append(rowEl(r));
+    updateClasses();
+    listEl.scrollTop = top;
+  }
+
+  function rowEl(r) {
+    const row = el('div', 'row ' + r.type + (r.viewed ? ' viewed' : ''));
+    row.dataset.id = r.id;
+    row.setAttribute('role', 'treeitem');
+    const indent = el('span', 'indent');
+    indent.style.width = r.depth * 12 + 'px';
+    row.append(indent);
+
+    if (r.type === 'folder') {
+      const open = !collapsed.has(r.id);
+      row.append(icon(open ? 'chevron-down' : 'chevron-right', 'twistie'));
+    } else if (S.mode === 'tree') {
+      row.append(icon('blank', 'twistie none'));
+    }
+
+    if (S.viewedEnabled) {
+      const done = r.type === 'file' ? r.viewed : r.vTotal > 0 && r.vCount === r.vTotal;
+      const part = r.type === 'folder' && r.vCount > 0 && r.vCount < r.vTotal;
+      const c = el('span', 'check' + (done ? ' on' : '') + (part ? ' partial' : ''));
+      c.dataset.act = 'check';
+      c.title = done ? 'Mark as not viewed' : 'Mark as viewed';
+      if (done) c.append(icon('check'));
+      else if (part) c.append(icon('dash'));
+      row.append(c);
+    }
+
+    row.append(icon(r.type === 'folder' ? (collapsed.has(r.id) ? 'folder' : 'folder-opened') : 'file', 'fileicon'));
+    row.append(el('span', 'name', r.name));
+    if (r.type === 'file' && r.dir) row.append(el('span', 'dir', r.dir));
+    row.append(el('span', 'spacer'));
+
+    if (r.type === 'file') {
+      const ha = el('span', 'hover-actions');
+      const open = btn('go-to-file', 'Open file', 'openfile');
+      ha.append(open);
+      row.append(ha);
+      if (r.binary) row.append(el('span', 'num muted', 'bin'));
+      else if (r.added !== undefined) {
+        if (r.added) row.append(el('span', 'num add', '+' + r.added));
+        if (r.deleted) row.append(el('span', 'num del', '\u2212' + r.deleted));
+      }
+      const st = el('span', 'st st-' + r.status, r.status);
+      st.title = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', C: 'Copied', T: 'Type changed', U: 'Unmerged' }[r.status] || r.status;
+      row.append(st);
+      if (r.oldPath) row.title = 'Renamed from ' + r.oldPath;
+    } else if (S.viewedEnabled) {
+      row.append(el('span', 'num muted', `${r.vCount}/${r.vTotal}`));
+    }
+    return row;
+  }
+
+  function updateClasses() {
+    const current = S && S.currentPath ? 'f:' + S.currentPath : null;
+    for (const e of listEl.querySelectorAll('.row')) {
+      const id = e.dataset.id;
+      e.classList.toggle('selected', selected.has(id));
+      e.classList.toggle('focused', id === focusId);
+      e.classList.toggle('current', id === current);
+      e.setAttribute('aria-selected', selected.has(id) ? 'true' : 'false');
+    }
+  }
+
+  function scrollToFocus() {
+    const e = listEl.querySelector('.row.focused');
+    if (e) e.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ---------- actions ----------
+  function toggleViewed(rows) {
+    const files = pathsOf(rows);
+    if (files.length === 0) return;
+    const value = !files.every((f) => f.viewed);
+    post({ type: 'viewed', paths: files.map((f) => f.path), value });
+  }
+
+  function toggleFolder(r) {
+    if (collapsed.has(r.id)) collapsed.delete(r.id);
+    else collapsed.add(r.id);
+    persist();
+    render();
+  }
+
+  function selectRange(toId) {
+    const vis = visibleRows();
+    const a = vis.findIndex((r) => r.id === (anchorId || focusId));
+    const b = vis.findIndex((r) => r.id === toId);
+    if (a < 0 || b < 0) return;
+    selected = new Set(vis.slice(Math.min(a, b), Math.max(a, b) + 1).map((r) => r.id));
+  }
+
+  function headerAction(act) {
+    switch (act) {
+      case 'pick': post({ type: 'pick' }); break;
+      case 'refresh': post({ type: 'refresh' }); break;
+      case 'mode': post({ type: 'mode', mode: S.mode === 'tree' ? 'list' : 'tree' }); break;
+      case 'markAll': post({ type: 'markAll', value: !(S.totals.files > 0 && S.totals.viewed === S.totals.files) }); break;
+      case 'toggleFolders': {
+        const folders = S.rows.filter((r) => r.type === 'folder');
+        if (folders.some((r) => !collapsed.has(r.id))) folders.forEach((r) => collapsed.add(r.id));
+        else collapsed.clear();
+        persist();
+        render();
+        break;
+      }
+    }
+  }
+
+  headerEl.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act]');
+    if (t) headerAction(t.dataset.act);
+  });
+
+  listEl.addEventListener('click', (e) => {
+    const actEl = e.target.closest('[data-act]');
+    const rowNode = e.target.closest('.row');
+    if (!rowNode) {
+      if (actEl) headerAction(actEl.dataset.act);
+      return;
+    }
+    const r = byId(rowNode.dataset.id);
+    if (!r) return;
+    focusId = r.id;
+    const act = actEl && actEl.dataset.act;
+    if (act === 'check') { toggleViewed([r]); return; }
+    if (act === 'openfile') { post({ type: 'openFile', path: r.path }); return; }
+
+    if (e.shiftKey) {
+      selectRange(r.id);
+      updateClasses();
+    } else if (e.ctrlKey || e.metaKey) {
+      if (selected.has(r.id)) selected.delete(r.id); else selected.add(r.id);
+      anchorId = r.id;
+      updateClasses();
+    } else {
+      selected = new Set([r.id]);
+      anchorId = r.id;
+      if (r.type === 'folder') toggleFolder(r);
+      else { post({ type: 'open', path: r.path }); updateClasses(); }
+    }
+    listEl.focus();
+  });
+
+  listEl.addEventListener('keydown', (e) => {
+    if (!S) return;
+    const vis = visibleRows();
+    if (vis.length === 0) return;
+    let i = vis.findIndex((r) => r.id === focusId);
+    if (i < 0) i = 0;
+    const cur = vis[i];
+    const move = (ni) => {
+      ni = Math.max(0, Math.min(vis.length - 1, ni));
+      focusId = vis[ni].id;
+      if (e.shiftKey) selectRange(focusId);
+      else { selected = new Set([focusId]); anchorId = focusId; }
+      updateClasses();
+      scrollToFocus();
+    };
+    switch (e.key) {
+      case 'ArrowDown': move(i + 1); break;
+      case 'ArrowUp': move(i - 1); break;
+      case 'Home': move(0); break;
+      case 'End': move(vis.length - 1); break;
+      case 'PageDown': move(i + 10); break;
+      case 'PageUp': move(i - 10); break;
+      case 'Enter':
+        if (cur.type === 'folder') toggleFolder(cur);
+        else post({ type: 'open', path: cur.path });
+        break;
+      case ' ': {
+        const rows = selected.size ? [...selected].map(byId).filter(Boolean) : [cur];
+        toggleViewed(rows);
+        break;
+      }
+      case 'ArrowRight':
+        if (cur.type === 'folder' && collapsed.has(cur.id)) toggleFolder(cur);
+        else if (cur.type === 'folder') move(i + 1);
+        break;
+      case 'ArrowLeft':
+        if (cur.type === 'folder' && !collapsed.has(cur.id)) toggleFolder(cur);
+        else {
+          for (let j = i - 1; j >= 0; j--) {
+            if (vis[j].depth < cur.depth) { move(j); break; }
+          }
+        }
+        break;
+      case 'a':
+        if (e.ctrlKey || e.metaKey) { selected = new Set(vis.map((r) => r.id)); updateClasses(); break; }
+        return;
+      default:
+        return;
+    }
+    e.preventDefault();
+  });
+
+  // Native context menu: contribute context for the clicked row / selection.
+  document.addEventListener('contextmenu', (e) => {
+    const rowNode = e.target.closest && e.target.closest('.row');
+    if (!rowNode || !S) return;
+    const r = byId(rowNode.dataset.id);
+    if (!r) return;
+    if (!selected.has(r.id)) { selected = new Set([r.id]); anchorId = r.id; }
+    focusId = r.id;
+    const rows = [...selected].map(byId).filter(Boolean);
+    const files = pathsOf(rows);
+    const allFiles = rows.every((x) => x.type === 'file');
+    rowNode.setAttribute('data-vscode-context', JSON.stringify({
+      webviewSection: allFiles ? 'gitpeek-file' : 'gitpeek-folder',
+      paths: files.map((f) => f.path),
+      gpAllViewed: files.every((f) => f.viewed),
+      gpNoneViewed: files.every((f) => !f.viewed),
+      gpOne: files.length === 1,
+      preventDefaultContextMenuItems: true,
+    }));
+    updateClasses();
+  }, true);
+
+  // ---------- host messages ----------
+  window.addEventListener('message', (ev) => {
+    const m = ev.data;
+    if (m.type !== 'state') return;
+    S = m.state;
+    const ids = new Set(S.rows.map((r) => r.id));
+    selected = new Set([...selected].filter((id) => ids.has(id)));
+    if (anchorId && !ids.has(anchorId)) anchorId = null;
+    if (focusId && !ids.has(focusId)) focusId = null;
+
+    const cp = S.currentPath || null;
+    const changed = cp !== lastCurrent;
+    lastCurrent = cp;
+    if (changed && cp) {
+      const id = 'f:' + cp;
+      selected = new Set([id]);
+      anchorId = id;
+      focusId = id;
+      for (const r of S.rows) {
+        if (r.type === 'folder' && cp.startsWith(r.path + '/')) collapsed.delete(r.id);
+      }
+    }
+    render();
+    if (changed && cp) scrollToFocus();
+  });
+
+  post({ type: 'ready' });
+})();
