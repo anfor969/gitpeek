@@ -29,7 +29,7 @@
   }
   function btn(iconName, title, act, active) {
     const b = el('button', 'btn' + (active ? ' active' : ''));
-    b.title = title;
+    b.dataset.tip = title;
     b.setAttribute('aria-label', title);
     b.dataset.act = act;
     b.append(icon(iconName));
@@ -37,6 +37,41 @@
   }
   const post = (m) => vscode.postMessage(m);
   const persist = () => vscode.setState({ collapsed: [...collapsed] });
+
+  const STATUS_LABEL = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', C: 'Copied', T: 'Type changed', U: 'Unmerged' };
+
+  // ---------- custom tooltips (native `title` looks out of place) ----------
+  const tipEl = el('div', 'tip');
+  document.body.append(tipEl);
+  let tipTarget = null;
+  let tipTimer = 0;
+  function hideTip() {
+    clearTimeout(tipTimer);
+    tipEl.style.display = 'none';
+  }
+  function showTip(t) {
+    tipEl.textContent = t.dataset.tip;
+    tipEl.style.display = 'block';
+    const r = t.getBoundingClientRect();
+    const w = tipEl.offsetWidth;
+    const h = tipEl.offsetHeight;
+    const x = Math.max(4, Math.min(r.left, window.innerWidth - w - 4));
+    let y = r.bottom + 4;
+    if (y + h > window.innerHeight - 4) y = Math.max(4, r.top - h - 4);
+    tipEl.style.left = x + 'px';
+    tipEl.style.top = y + 'px';
+  }
+  document.addEventListener('mouseover', (e) => {
+    const t = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (t === tipTarget) return;
+    hideTip();
+    tipTarget = t;
+    if (t) tipTimer = setTimeout(() => showTip(t), 500);
+  });
+  document.addEventListener('mouseleave', () => { tipTarget = null; hideTip(); });
+  for (const ev of ['mousedown', 'keydown', 'wheel', 'contextmenu']) {
+    document.addEventListener(ev, () => { tipTarget = null; hideTip(); }, true);
+  }
 
   // ---------- file icons (codicon + color per file kind) ----------
   const CODE = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'java', 'kt', 'cs', 'go', 'rs', 'c', 'cc', 'cpp', 'h', 'hpp', 'rb', 'php', 'swift', 'vue', 'svelte', 'dart', 'lua', 'scala'];
@@ -100,6 +135,8 @@
 
   // ---------- rendering ----------
   function render() {
+    tipTarget = null;
+    hideTip();
     renderHeader();
     renderList();
   }
@@ -115,7 +152,7 @@
     const top = el('div', 'h-top');
     const title = el('div', 'h-title');
     title.dataset.act = 'pick';
-    title.title = (h.tooltip ? h.tooltip.trim() + '\n\n' : '') + 'Click to change source';
+    title.dataset.tip = (h.tooltip ? h.tooltip.trim() + '\n\n' : '') + 'Click to change source';
     title.append(icon(h.kind === 'branch' ? 'git-compare' : 'git-commit', 'kind'), el('span', 'text', h.title), icon('chevron-down', 'caret'));
     top.append(title);
     headerEl.append(top);
@@ -181,7 +218,7 @@
       const part = r.type === 'folder' && r.vCount > 0 && r.vCount < r.vTotal;
       const c = el('span', 'check' + (done ? ' on' : '') + (part ? ' partial' : ''));
       c.dataset.act = 'check';
-      c.title = done ? 'Mark as not viewed' : 'Mark as viewed';
+      c.dataset.tip = done ? 'Mark as not viewed' : 'Mark as viewed';
       if (done) c.append(icon('check'));
       else if (part) c.append(icon('dash'));
       row.append(c);
@@ -198,21 +235,28 @@
     row.append(el('span', 'spacer'));
 
     if (r.type === 'file') {
-      const ha = el('span', 'hover-actions');
-      const open = btn('go-to-file', 'Open file', 'openfile');
-      ha.append(open);
-      row.append(ha);
-      if (r.binary) row.append(el('span', 'num muted', 'bin'));
+      // One right-hand slot: stats normally, the "open file" button on hover.
+      const slot = el('span', 'slot');
+      const meta = el('span', 'meta');
+      if (r.binary) meta.append(el('span', 'num muted', 'bin'));
       else if (r.added !== undefined) {
-        if (r.added) row.append(el('span', 'num add', '+' + r.added));
-        if (r.deleted) row.append(el('span', 'num del', '\u2212' + r.deleted));
+        if (r.added) meta.append(el('span', 'num add', '+' + r.added));
+        if (r.deleted) meta.append(el('span', 'num del', '\u2212' + r.deleted));
       }
+      const ha = el('span', 'hover-actions');
+      ha.append(btn('go-to-file', 'Open file', 'openfile'));
+      slot.append(meta, ha);
+      row.append(slot);
+      const label = STATUS_LABEL[r.status] || r.status;
       const st = el('span', 'st st-' + r.status, r.status);
-      st.title = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', C: 'Copied', T: 'Type changed', U: 'Unmerged' }[r.status] || r.status;
+      st.dataset.tip = label;
       row.append(st);
-      if (r.oldPath) row.title = 'Renamed from ' + r.oldPath;
-    } else if (S.viewedEnabled) {
-      row.append(el('span', 'num muted', `${r.vCount}/${r.vTotal}`));
+      const stats = r.binary ? 'binary' : r.added !== undefined ? `+${r.added} \u2212${r.deleted}` : '';
+      row.dataset.tip = [r.path, label + (stats ? '  \u00b7  ' + stats : ''), r.oldPath ? 'Renamed from ' + r.oldPath : '']
+        .filter(Boolean).join('\n');
+    } else {
+      if (S.viewedEnabled) row.append(el('span', 'num muted', `${r.vCount}/${r.vTotal}`));
+      row.dataset.tip = r.path + (S.viewedEnabled ? `\n${r.vCount}/${r.vTotal} viewed` : '');
     }
     return row;
   }

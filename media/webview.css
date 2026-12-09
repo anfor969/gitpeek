@@ -65,6 +65,7 @@ body {
 .st-U { color: var(--vscode-gitDecoration-conflictingResourceForeground); }
 .row .hover-actions { display: none; flex: none; }
 .row:hover .hover-actions, .list:focus .row.focused .hover-actions { display: inline-flex; }
+.row:hover .meta, .list:focus .row.focused .meta { display: none; }
 .list:focus .row.selected .add, .list:focus .row.selected .del { filter: brightness(1.1); }
 
 .empty { padding: 14px 12px; color: var(--vscode-descriptionForeground); line-height: 1.5; }
@@ -79,3 +80,7 @@ body {
 .ic-red { color: var(--vscode-charts-red); }
 .ic-gray { color: var(--vscode-icon-foreground); }
 .row .fileicon { opacity: .9; }
+
+.slot { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; }
+.meta { display: inline-flex; align-items: center; gap: 6px; }
+.tip { position: fixed; z-index: 100; display: none; pointer-events: none; max-width: min(360px, calc(100vw - 8px)); padding: 4px 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.4; color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)); background: var(--vscode-editorHoverWidget-background); border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border)); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0,0,0,.36)); user-select: none; }

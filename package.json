@@ -40,35 +40,41 @@
     "commands": [
       {
         "command": "gitpeek.showCommit",
-        "title": "gitpeek: Show changed files"
+        "title": "Show Changed Files in gitpeek"
       },
       {
         "command": "gitpeek.pickSource",
-        "title": "gitpeek: Pick source",
-        "icon": "$(arrow-swap)"
+        "title": "Change Source",
+        "icon": "$(arrow-swap)",
+        "category": "gitpeek"
       },
       {
         "command": "gitpeek.refresh",
-        "title": "gitpeek: Refresh",
-        "icon": "$(refresh)"
+        "title": "Refresh",
+        "icon": "$(refresh)",
+        "category": "gitpeek"
       },
       {
         "command": "gitpeek.viewAsList",
-        "title": "gitpeek: View as list",
-        "icon": "$(list-flat)"
+        "title": "View as List",
+        "icon": "$(list-flat)",
+        "category": "gitpeek"
       },
       {
         "command": "gitpeek.viewAsTree",
-        "title": "gitpeek: View as tree",
-        "icon": "$(list-tree)"
+        "title": "View as Tree",
+        "icon": "$(list-tree)",
+        "category": "gitpeek"
       },
       {
         "command": "gitpeek.nextFile",
-        "title": "gitpeek: Next file"
+        "title": "Next File",
+        "category": "gitpeek"
       },
       {
         "command": "gitpeek.prevFile",
-        "title": "gitpeek: Previous file"
+        "title": "Previous File",
+        "category": "gitpeek"
       },
       {
         "command": "gitpeek.openWorkingFile",
@@ -89,12 +95,14 @@
       },
       {
         "command": "gitpeek.markAllViewed",
-        "title": "gitpeek: Mark all as viewed",
-        "icon": "$(check-all)"
+        "title": "Mark All as Viewed",
+        "icon": "$(check-all)",
+        "category": "gitpeek"
       },
       {
         "command": "gitpeek.unmarkAllViewed",
-        "title": "gitpeek: Mark all as not viewed"
+        "title": "Mark All as Not Viewed",
+        "category": "gitpeek"
       },
       {
         "command": "gitpeek.copyPath",
@@ -114,8 +122,9 @@
       },
       {
         "command": "gitpeek.toggleFolders",
-        "title": "gitpeek: Collapse / expand all folders",
-        "icon": "$(collapse-all)"
+        "title": "Collapse / Expand All Folders",
+        "icon": "$(collapse-all)",
+        "category": "gitpeek"
       }
     ],
     "menus": {
