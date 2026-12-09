@@ -32,7 +32,9 @@ body {
 
 /* list */
 .list-wrap { flex: 1; min-height: 0; position: relative; }
-.list { height: 100%; scrollbar-width: none; overflow-y: auto; overflow-x: hidden; outline: none; padding: 2px 0; }
+.list { height: 100%; scrollbar-width: none; overflow-y: auto; overflow-x: hidden; outline: none; padding: 2px 0 0; box-sizing: border-box; }
+/* breathing room below the last row (padding-bottom is unreliable in scroll containers) */
+.list::after { content: ''; display: block; height: 8px; }
 .row { display: flex; align-items: center; height: 22px; padding: 0 10px 0 10px; cursor: pointer; white-space: nowrap; gap: 4px; position: relative; }
 .row:hover { background: var(--vscode-list-hoverBackground); }
 .row.selected { background: var(--vscode-list-inactiveSelectionBackground); }
