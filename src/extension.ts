@@ -92,7 +92,10 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       c.status === 'A' ? contentUri(s.repo, '', c.path) : contentUri(s.repo, r.from, c.oldPath ?? c.path, c.binary);
     const right = c.status === 'D' ? contentUri(s.repo, '', c.path) : contentUri(s.repo, r.to, c.path, c.binary);
     const cfg = vscode.workspace.getConfiguration('gitpeek');
-    const title = `${c.path.split('/').pop()} (${r.from.slice(0, 7)} \u2194 ${r.shortTo})`;
+    // Short and meaningful: the commit for a commit source, the base branch for a branch comparison.
+    const where = s.kind === 'commit' ? r.shortTo : `vs ${s.base}`;
+    const verb = c.status === 'A' ? 'added in ' : c.status === 'D' ? 'deleted in ' : '';
+    const title = `${c.path.split('/').pop()} (${s.kind === 'commit' ? verb : ''}${where})`;
     await vscode.commands.executeCommand('vscode.diff', left, right, title, {
       preview: !pin && !cfg.get<boolean>('openInNewTab', false),
       preserveFocus: true,

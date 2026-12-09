@@ -94,3 +94,5 @@ body {
 .sb.dragging .sb-thumb { opacity: 1; background: var(--vscode-scrollbarSlider-activeBackground); }
 .list.kbd:focus .row.focused .hover-actions { display: inline-flex; }
 .list.kbd:focus .row.focused .meta { display: none; }
+
+.row.deleted .name { text-decoration: line-through; }

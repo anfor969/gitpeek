@@ -269,7 +269,7 @@
   }
 
   function rowEl(r) {
-    const row = el('div', 'row ' + r.type + (r.viewed ? ' viewed' : ''));
+    const row = el('div', 'row ' + r.type + (r.viewed ? ' viewed' : '') + (r.status === 'D' ? ' deleted' : ''));
     row.dataset.id = r.id;
     row.setAttribute('role', 'treeitem');
     const indent = el('span', 'indent');
