@@ -358,6 +358,16 @@
           "type": "number",
           "default": 50,
           "description": "How many recent commits to list in the source picker."
+        },
+        "gitpeek.indentGuides": {
+          "type": "string",
+          "enum": [
+            "always",
+            "onHover",
+            "none"
+          ],
+          "default": "always",
+          "description": "Vertical indent guide lines in tree mode."
         }
       }
     }

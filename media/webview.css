@@ -45,7 +45,12 @@ body {
 /* currently opened file */
 .row.current::before { content: ''; position: absolute; left: 4px; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--vscode-focusBorder); }
 .row.viewed .name, .row.viewed .dir, .row.viewed .fileicon { opacity: .55; }
-.indent { flex: none; }
+.indent { flex: none; display: flex; align-self: stretch; margin-right: -4px; } /* cancels the row gap so guides line up */
+.guide { flex: none; position: relative; width: 12px; height: 22px; align-self: stretch; }
+.guide::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 1px; background: transparent; }
+.guides-always .guide::before { background: var(--vscode-tree-inactiveIndentGuidesStroke, rgba(128,128,128,.2)); }
+.guides-always:hover .guide::before, .guides-onHover:hover .guide::before { background: var(--vscode-tree-indentGuidesStroke, rgba(128,128,128,.4)); }
+.guides-none .guide::before { display: none; }
 .twistie { flex: none; width: 16px; text-align: center; font-size: 14px; opacity: .8; }
 .twistie.none { visibility: hidden; }
 .check { flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 1px solid var(--vscode-checkbox-border, var(--vscode-icon-foreground)); background: var(--vscode-checkbox-background); border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--vscode-checkbox-foreground); }

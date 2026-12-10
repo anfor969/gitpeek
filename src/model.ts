@@ -25,6 +25,7 @@ export interface ViewState {
   totals: { files: number; added: number; deleted: number; viewed: number };
   viewedEnabled: boolean;
   mode: 'tree' | 'list';
+  indentGuides: 'always' | 'onHover' | 'none';
   rows: Row[];
   currentPath?: string;
 }
@@ -222,6 +223,9 @@ export class Model {
       },
       viewedEnabled: this.viewedEnabled,
       mode: this.cfg().get<string>('view.mode', 'tree') === 'list' ? 'list' : 'tree',
+      indentGuides: (['always', 'onHover', 'none'].includes(this.cfg().get<string>('indentGuides', 'always'))
+        ? this.cfg().get<string>('indentGuides', 'always')
+        : 'always') as ViewState['indentGuides'],
       rows: this.rows,
       currentPath: this.currentPath,
     };

@@ -281,8 +281,9 @@
     const row = el('div', 'row ' + r.type + (r.viewed ? ' viewed' : '') + (r.status === 'D' ? ' deleted' : ''));
     row.dataset.id = r.id;
     row.setAttribute('role', 'treeitem');
+    // One 12px cell per ancestor level; each draws a vertical guide under the parent's twistie.
     const indent = el('span', 'indent');
-    indent.style.width = r.depth * 12 + 'px';
+    for (let k = 0; k < r.depth; k++) indent.append(el('span', 'guide'));
     row.append(indent);
 
     if (r.type === 'folder') {
@@ -533,6 +534,8 @@
 
   function applyState(state) {
     S = state;
+    listEl.classList.remove('guides-always', 'guides-onHover', 'guides-none');
+    listEl.classList.add('guides-' + (S.indentGuides || 'always'));
     const ids = new Set(S.rows.map((r) => r.id));
     selected = new Set([...selected].filter((id) => ids.has(id)));
     if (anchorId && !ids.has(anchorId)) anchorId = null;
