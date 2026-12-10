@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as g from './git';
-import { ContentProvider, SCHEME, contentUri } from './content';
+import { GitFileSystem, SCHEME, TabDecorations, contentUri } from './content';
 import { Model } from './model';
 import { bases } from './bases';
 import { Source, branchSource, commitSource, pickBase, pickRepo, pickSource } from './source';
@@ -82,6 +82,31 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     }
   })();
 
+  /** Show a file as it is in the compared revision (before the change for deleted files), read-only. */
+  async function showSnapshot(
+    c: g.FileChange,
+    opts: { preview: boolean; preserveFocus: boolean },
+  ): Promise<void> {
+    const r = model.resolved;
+    const s = model.source;
+    if (!r || !s) {
+      return;
+    }
+    const deleted = c.status === 'D';
+    const rev = deleted ? r.from : r.to;
+    const real = deleted ? c.oldPath ?? c.path : c.path;
+    // The revision is part of the virtual file name, so the tab reads "name.ext @ abc1234".
+    // That name has no usable extension, so copy the language from an untagged twin document.
+    const plain = await vscode.workspace.openTextDocument(contentUri(s.repo, rev, real, c.binary));
+    let doc = await vscode.workspace.openTextDocument(
+      contentUri(s.repo, rev, real, c.binary, rev.slice(0, 7), c.status),
+    );
+    if (doc.languageId !== plain.languageId) {
+      doc = await vscode.languages.setTextDocumentLanguage(doc, plain.languageId);
+    }
+    await vscode.window.showTextDocument(doc, opts);
+  }
+
   async function openDiff(p: string, markViewed = true, pin = false): Promise<void> {
     const r = model.resolved;
     const s = model.source;
@@ -90,18 +115,19 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       return;
     }
     model.select(p);
-    const left =
-      c.status === 'A' ? contentUri(s.repo, '', c.path) : contentUri(s.repo, r.from, c.oldPath ?? c.path, c.binary);
-    const right = c.status === 'D' ? contentUri(s.repo, '', c.path) : contentUri(s.repo, r.to, c.path, c.binary);
     const cfg = vscode.workspace.getConfiguration('gitpeek');
-    // Short and meaningful: the commit for a commit source, the base branch for a branch comparison.
-    const where = s.kind === 'commit' ? r.shortTo : `vs ${s.base}`;
-    const verb = c.status === 'A' ? 'added in ' : c.status === 'D' ? 'deleted in ' : '';
-    const title = `${c.path.split('/').pop()} (${s.kind === 'commit' ? verb : ''}${where})`;
-    await vscode.commands.executeCommand('vscode.diff', left, right, title, {
-      preview: !pin && !cfg.get<boolean>('openInNewTab', false),
-      preserveFocus: true,
-    });
+    const preview = !pin && !cfg.get<boolean>('openInNewTab', false);
+    if (c.status === 'A' || c.status === 'D') {
+      // One side would be empty: show just the existing version.
+      await showSnapshot(c, { preview, preserveFocus: true });
+    } else {
+      const left = contentUri(s.repo, r.from, c.oldPath ?? c.path, c.binary, undefined, c.status);
+      const right = contentUri(s.repo, r.to, c.path, c.binary, undefined, c.status);
+      // Short and meaningful: the commit for a commit source, the base branch for a branch comparison.
+      const where = s.kind === 'commit' ? r.shortTo : `vs ${s.base}`;
+      const title = `${c.path.split('/').pop()} (${where})`;
+      await vscode.commands.executeCommand('vscode.diff', left, right, title, { preview, preserveFocus: true });
+    }
     if (markViewed && model.viewedEnabled && cfg.get<boolean>('viewed.markOnOpen', false) && !model.isViewed(c)) {
       await model.setViewed([p], true);
     }
@@ -126,7 +152,8 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       webviewOptions: { retainContextWhenHidden: true },
     }),
     vscode.commands.registerCommand('gitpeek.toggleFolders', () => view.toggleFolders()),
-    vscode.workspace.registerTextDocumentContentProvider(SCHEME, new ContentProvider()),
+    vscode.workspace.registerFileSystemProvider(SCHEME, new GitFileSystem(), { isReadonly: true, isCaseSensitive: true }),
+    vscode.window.registerFileDecorationProvider(new TabDecorations()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('gitpeek')) {
         model.rerender();
@@ -160,17 +187,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
         if (!c) {
           continue;
         }
-        const deleted = c.status === 'D';
-        const rev = deleted ? r.from : r.to;
-        // The revision is part of the virtual file name, so the tab reads "name.ext @ abc1234".
-        // That name has no usable extension, so copy the language from an untagged twin document.
-        const real = deleted ? c.oldPath ?? c.path : c.path;
-        const plain = await vscode.workspace.openTextDocument(contentUri(s.repo, rev, real, c.binary));
-        let doc = await vscode.workspace.openTextDocument(contentUri(s.repo, rev, real, c.binary, rev.slice(0, 7)));
-        if (doc.languageId !== plain.languageId) {
-          doc = await vscode.languages.setTextDocumentLanguage(doc, plain.languageId);
-        }
-        await vscode.window.showTextDocument(doc, { preview: true });
+        await showSnapshot(c, { preview: true, preserveFocus: false });
       }
     }),
     vscode.commands.registerCommand('gitpeek.markViewed', (arg?: PathsArg) => model.setViewed(pathsOf(arg), true)),
