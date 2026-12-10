@@ -9,9 +9,12 @@ interface Payload {
   binary?: boolean;
 }
 
-export function contentUri(repo: string, rev: string, path: string, binary?: boolean): vscode.Uri {
+export function contentUri(repo: string, rev: string, path: string, binary?: boolean, tag?: string): vscode.Uri {
   const payload: Payload = { repo, rev, path, binary };
-  return vscode.Uri.from({ scheme: SCHEME, path: '/' + path, query: JSON.stringify(payload) });
+  // `tag` is appended to the visible file name ("name.ext @ abc1234"). The language is then set explicitly,
+  // because the extension is no longer the last part of the name.
+  const shown = tag ? `${path} @ ${tag}` : path;
+  return vscode.Uri.from({ scheme: SCHEME, path: '/' + shown, query: JSON.stringify(payload) });
 }
 
 export class ContentProvider implements vscode.TextDocumentContentProvider {

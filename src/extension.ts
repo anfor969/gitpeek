@@ -158,11 +158,17 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
         if (!c) {
           continue;
         }
-        const uri =
-          c.status === 'D'
-            ? contentUri(s.repo, r.from, c.oldPath ?? c.path, c.binary)
-            : contentUri(s.repo, r.to, c.path, c.binary);
-        await vscode.commands.executeCommand('vscode.open', uri);
+        const deleted = c.status === 'D';
+        const rev = deleted ? r.from : r.to;
+        // The revision is part of the virtual file name, so the tab reads "name.ext @ abc1234".
+        // That name has no usable extension, so copy the language from an untagged twin document.
+        const real = deleted ? c.oldPath ?? c.path : c.path;
+        const plain = await vscode.workspace.openTextDocument(contentUri(s.repo, rev, real, c.binary));
+        let doc = await vscode.workspace.openTextDocument(contentUri(s.repo, rev, real, c.binary, rev.slice(0, 7)));
+        if (doc.languageId !== plain.languageId) {
+          doc = await vscode.languages.setTextDocumentLanguage(doc, plain.languageId);
+        }
+        await vscode.window.showTextDocument(doc, { preview: true });
       }
     }),
     vscode.commands.registerCommand('gitpeek.markViewed', (arg?: PathsArg) => model.setViewed(pathsOf(arg), true)),
