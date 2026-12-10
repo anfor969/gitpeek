@@ -85,7 +85,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   /** Show a file as it is in the compared revision (before the change for deleted files), read-only. */
   async function showSnapshot(
     c: g.FileChange,
-    opts: { preview: boolean; preserveFocus: boolean },
+    opts: { preview: boolean; preserveFocus: boolean; colorTab: boolean },
   ): Promise<void> {
     const r = model.resolved;
     const s = model.source;
@@ -99,12 +99,12 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     // That name has no usable extension, so copy the language from an untagged twin document.
     const plain = await vscode.workspace.openTextDocument(contentUri(s.repo, rev, real, c.binary));
     let doc = await vscode.workspace.openTextDocument(
-      contentUri(s.repo, rev, real, c.binary, rev.slice(0, 7), c.status),
+      contentUri(s.repo, rev, real, c.binary, rev.slice(0, 7), opts.colorTab ? c.status : undefined),
     );
     if (doc.languageId !== plain.languageId) {
       doc = await vscode.languages.setTextDocumentLanguage(doc, plain.languageId);
     }
-    await vscode.window.showTextDocument(doc, opts);
+    await vscode.window.showTextDocument(doc, { preview: opts.preview, preserveFocus: opts.preserveFocus });
   }
 
   async function openDiff(p: string, markViewed = true, pin = false): Promise<void> {
@@ -119,7 +119,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     const preview = !pin && !cfg.get<boolean>('openInNewTab', false);
     if (c.status === 'A' || c.status === 'D') {
       // One side would be empty: show just the existing version.
-      await showSnapshot(c, { preview, preserveFocus: true });
+      await showSnapshot(c, { preview, preserveFocus: true, colorTab: true });
     } else {
       const left = contentUri(s.repo, r.from, c.oldPath ?? c.path, c.binary, undefined, c.status);
       const right = contentUri(s.repo, r.to, c.path, c.binary, undefined, c.status);
@@ -187,7 +187,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
         if (!c) {
           continue;
         }
-        await showSnapshot(c, { preview: true, preserveFocus: false });
+        await showSnapshot(c, { preview: true, preserveFocus: false, colorTab: false });
       }
     }),
     vscode.commands.registerCommand('gitpeek.markViewed', (arg?: PathsArg) => model.setViewed(pathsOf(arg), true)),
