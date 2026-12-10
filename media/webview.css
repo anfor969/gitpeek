@@ -58,7 +58,7 @@ body {
 .check.partial { opacity: .75; }
 .fileicon { flex: none; font-size: 14px; opacity: .85; }
 .name { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
-.dir { overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 0; color: var(--vscode-descriptionForeground); font-size: 11px; margin-left: 4px; }
+.dir { overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; min-width: 0; color: var(--vscode-descriptionForeground); font-size: 11px; margin-left: 4px; }
 .row .spacer { flex: 1 1 0; min-width: 0; }
 .name + .spacer { flex: 1 1 0; }
 .num { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
