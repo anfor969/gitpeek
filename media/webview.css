@@ -103,3 +103,7 @@ body {
 .list.kbd:focus .row.focused .meta { display: none; }
 
 .row.deleted .name { text-decoration: line-through; }
+
+.base-link { text-decoration: underline dotted; text-underline-offset: 3px; border-radius: 2px; }
+.base-link:hover { text-decoration: underline; background: var(--vscode-toolbar-hoverBackground); }
+.base-link.custom { color: var(--vscode-textLink-foreground); }

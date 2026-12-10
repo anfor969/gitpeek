@@ -21,7 +21,7 @@ export interface Row {
 
 export interface ViewState {
   hasSource: boolean;
-  header: { kind: 'branch' | 'commit' | 'none'; title: string; sub: string; tooltip?: string; hash?: string; message?: string; branch?: string; error?: string };
+  header: { kind: 'branch' | 'commit' | 'none'; title: string; sub: string; tooltip?: string; hash?: string; message?: string; branch?: string; base?: string; customBase?: boolean; error?: string };
   totals: { files: number; added: number; deleted: number; viewed: number };
   viewedEnabled: boolean;
   mode: 'tree' | 'list';
@@ -111,8 +111,10 @@ export class Model {
     return {
       kind: 'branch',
       branch,
+      base: s.base,
+      customBase: !!s.custom,
       title: `${branch} \u2192 ${s.base}`,
-      sub: `${ahead} commit${ahead === 1 ? '' : 's'} \u00b7 merge-base ${r.from.slice(0, 7)}`,
+      sub: `${ahead} commit${ahead === 1 ? '' : 's'} \u00b7 merge-base ${r.from.slice(0, 7)}${s.custom ? ' \u00b7 custom base' : ''}`,
     };
   }
 

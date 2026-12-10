@@ -7,6 +7,7 @@ type FromWeb =
   | { type: 'openFile'; path: string }
   | { type: 'viewed'; paths: string[]; value: boolean }
   | { type: 'pick' }
+  | { type: 'pickBase' }
   | { type: 'refresh' }
   | { type: 'mode'; mode: 'tree' | 'list' }
   | { type: 'markAll'; value: boolean };
@@ -62,6 +63,9 @@ export class FilesView implements vscode.WebviewViewProvider {
         break;
       case 'pick':
         run('gitpeek.pickSource');
+        break;
+      case 'pickBase':
+        run('gitpeek.pickBase');
         break;
       case 'refresh':
         run('gitpeek.refresh');

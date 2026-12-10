@@ -3,7 +3,8 @@ import * as path from 'path';
 import * as g from './git';
 import { ContentProvider, SCHEME, contentUri } from './content';
 import { Model } from './model';
-import { Source, commitSource, pickRepo, pickSource } from './source';
+import { bases } from './bases';
+import { Source, branchSource, commitSource, pickBase, pickRepo, pickSource } from './source';
 import { FilesView } from './view';
 
 const SOURCE_KEY = 'gitpeek.source';
@@ -15,6 +16,7 @@ interface PathsArg {
 }
 
 export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
+  bases.init(ctx.workspaceState);
   const model = new Model(ctx.workspaceState);
   const view = new FilesView(ctx, model);
 
@@ -207,6 +209,37 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     vscode.commands.registerCommand('gitpeek.viewAsTree', () =>
       vscode.workspace.getConfiguration('gitpeek').update('view.mode', 'tree', vscode.ConfigurationTarget.Global),
     ),
+    vscode.commands.registerCommand('gitpeek.pickBase', async () => {
+      const repo = await pickRepo(model.source?.repo);
+      if (!repo) {
+        return;
+      }
+      const branch = await g.currentBranch(repo);
+      if (branch === 'HEAD') {
+        vscode.window.showWarningMessage('gitpeek: HEAD is detached, there is no branch to choose a base for.');
+        return;
+      }
+      const picked = await pickBase(repo);
+      if (picked === undefined) {
+        return;
+      }
+      await bases.set(repo, branch, picked ?? undefined);
+      const s = await branchSource(repo);
+      if (s) {
+        await activateSource(s);
+      }
+    }),
+    vscode.commands.registerCommand('gitpeek.resetBase', async () => {
+      const repo = model.source?.repo;
+      if (!repo) {
+        return;
+      }
+      await bases.set(repo, await g.currentBranch(repo), undefined);
+      const s = await branchSource(repo);
+      if (s && model.source?.kind === 'branch') {
+        await activateSource(s);
+      }
+    }),
     vscode.commands.registerCommand('gitpeek.pickSource', async () => {
       const s = await pickSource(model.source);
       if (s) {

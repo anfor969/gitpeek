@@ -5,6 +5,7 @@ A small extension for Cursor / VS Code that shows the **changed files of a commi
 - Pick a source: a commit (right-click it in the Source Control **Graph**), the current **branch vs. main** (like a local PR review), or any commit by hash.
 - See the changed files as a tree or a flat list, with `A / M / D / R` status, colored `+n −n`, and a "viewed" checkbox plus progress.
 - Click a file to open its diff in a single preview tab (double-click to keep it open). `Alt+]` / `Alt+[` go to the next / previous file.
+- Stacked branches: pick any branch as the base of the current one (click the base in the header, or Change Base Branch...). The closest ancestor branch is suggested; the choice is remembered per branch.
 - Follows rewritten history: after a rebase, amend or force push the shown commit is matched to its replacement; the list refreshes when `HEAD` moves.
 
 ## Install

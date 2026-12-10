@@ -223,6 +223,7 @@
       webviewSection: 'gitpeek-source',
       gpHasHash: !!h.hash,
       gpHasBranch: !!h.branch,
+      gpCustomBase: !!h.customBase,
       hash: h.hash,
       message: (h.tooltip || h.title || '').trim(),
       branch: h.branch,
@@ -232,7 +233,17 @@
     const title = el('div', 'h-title');
     title.dataset.act = 'pick';
     title.dataset.tip = (h.tooltip ? h.tooltip.trim() + '\n\n' : '') + 'Click to change source';
-    title.append(icon(h.kind === 'branch' ? 'git-compare' : 'git-commit', 'kind'), el('span', 'text', h.title), icon('chevron-down', 'caret'));
+    const text = el('span', 'text');
+    if (h.kind === 'branch' && h.branch && h.base) {
+      // "branch -> base": the base part opens its own picker.
+      const base = el('span', 'base-link' + (h.customBase ? ' custom' : ''), h.base);
+      base.dataset.act = 'pickBase';
+      base.dataset.tip = (h.customBase ? 'Custom base branch' : 'Base branch') + '\nClick to change';
+      text.append(h.branch + ' \u2192 ', base);
+    } else {
+      text.textContent = h.title;
+    }
+    title.append(icon(h.kind === 'branch' ? 'git-compare' : 'git-commit', 'kind'), text, icon('chevron-down', 'caret'));
     top.append(title);
     headerEl.append(top);
     if (h.error) headerEl.append(el('div', 'h-error', h.error));
@@ -383,6 +394,7 @@
   function headerAction(act) {
     switch (act) {
       case 'pick': post({ type: 'pick' }); break;
+      case 'pickBase': post({ type: 'pickBase' }); break;
       case 'refresh': post({ type: 'refresh' }); break;
       case 'mode': post({ type: 'mode', mode: S.mode === 'tree' ? 'list' : 'tree' }); break;
       case 'markAll': post({ type: 'markAll', value: !(S.totals.files > 0 && S.totals.viewed === S.totals.files) }); break;

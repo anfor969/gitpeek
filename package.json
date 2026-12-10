@@ -137,6 +137,16 @@
       {
         "command": "gitpeek.copyBranchName",
         "title": "Copy Branch Name"
+      },
+      {
+        "command": "gitpeek.pickBase",
+        "title": "Change Base Branch...",
+        "category": "gitpeek"
+      },
+      {
+        "command": "gitpeek.resetBase",
+        "title": "Reset Base Branch to Default",
+        "category": "gitpeek"
       }
     ],
     "menus": {
@@ -212,6 +222,16 @@
           "command": "gitpeek.refresh",
           "when": "webviewSection == 'gitpeek-source'",
           "group": "2_source@2"
+        },
+        {
+          "command": "gitpeek.pickBase",
+          "when": "webviewSection == 'gitpeek-source' && gpHasBranch",
+          "group": "2_source@3"
+        },
+        {
+          "command": "gitpeek.resetBase",
+          "when": "webviewSection == 'gitpeek-source' && gpHasBranch && gpCustomBase",
+          "group": "2_source@4"
         }
       ],
       "commandPalette": [
